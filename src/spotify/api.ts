@@ -2,6 +2,20 @@ import type { Song } from '../core/types';
 import { parsePlaylistId } from './query';
 import { reportNetworkSuccess } from '../app/online';
 
+/** Spotify's reason for a failed request, in plain words. Its reply is usually JSON, but not always. */
+export function explainSpotifyError(status: number, body: unknown): string {
+  const raw = typeof body === 'string' ? body : (body as { error?: { message?: string } | string })?.error;
+  const msg = (typeof raw === 'string' ? raw : raw?.message ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  if (status === 403 && /registered|developer dashboard|user may not/i.test(msg))
+    return 'This Spotify account isn’t allowed to use your Spotify app yet. In developer.spotify.com → your app → User Management, add the name and email of the Spotify account signed in here — or sign in with the account that is listed.';
+  if (status === 403 && /premium/i.test(msg)) return 'Spotify Premium is required for playback.';
+  if (status === 404 && /device/i.test(msg)) return 'Spotify player not found. Pick a device or reconnect the in-browser player.';
+  if (status === 403 && typeof body === 'string' && /<html|<!doctype/i.test(body))
+    return 'Spotify was blocked (403) — this network (for example a work network) may not allow Spotify. Try another network or a phone hotspot.';
+  if (msg && msg.length < 300) return `Spotify said: ${msg} (${status})`;
+  return `Spotify request failed (${status}).`;
+}
+
 export class SpotifyError extends Error {
   constructor(message: string, public status?: number) {
     super(message);
@@ -48,11 +62,7 @@ export class SpotifyApi {
     const text = await res.text();
     const body = text ? (() => { try { return JSON.parse(text); } catch { return text; } })() : undefined;
     if (!res.ok) {
-      const msg = body?.error?.message ?? `Spotify request failed (${res.status}).`;
-      const friendly =
-        res.status === 404 && /device/i.test(msg) ? 'Spotify player not found. Pick a device or reconnect the in-browser player.' :
-        res.status === 403 && /premium/i.test(msg) ? 'Spotify Premium is required for playback.' : msg;
-      throw new SpotifyError(friendly, res.status);
+      throw new SpotifyError(explainSpotifyError(res.status, body), res.status);
     }
     return body as T;
   }

@@ -72,3 +72,18 @@ test('playlistInfo returns the name', async () => {
   expect(await new SpotifyApi(async () => 'tok').playlistInfo('37i9dQZF1DX4UtSsGT1Sbe')).toMatchObject({ id: 'p', name: 'Road Trip' });
   vi.unstubAllGlobals();
 });
+
+describe('explaining Spotify errors', () => {
+  test('a Spotify account not on the app’s user list (plain-text 403) says what to do', async () => {
+    const { explainSpotifyError } = await import('./api');
+    expect(explainSpotifyError(403, 'Check settings on developer.spotify.com/dashboard, the user may not be registered.')).toMatch(/User Management/);
+  });
+  test('Premium, devices, blocked networks and anything else Spotify says', async () => {
+    const { explainSpotifyError } = await import('./api');
+    expect(explainSpotifyError(403, { error: { status: 403, message: 'Player command failed: Premium required' } })).toBe('Spotify Premium is required for playback.');
+    expect(explainSpotifyError(404, { error: { message: 'Device not found' } })).toMatch(/Pick a device/);
+    expect(explainSpotifyError(403, '<!DOCTYPE html><html><body>Access denied by policy</body></html>')).toMatch(/network/);
+    expect(explainSpotifyError(403, { error: { message: 'Insufficient client scope' } })).toBe('Spotify said: Insufficient client scope (403)');
+    expect(explainSpotifyError(500, undefined)).toBe('Spotify request failed (500).');
+  });
+});
