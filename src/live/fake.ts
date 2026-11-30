@@ -17,6 +17,7 @@ export function createFakeBackend(): LiveBackend & { claims: LiveClaim[]; player
       return code;
     },
     async close(code) { const g = games.get(code); if (g) g.status = 'closed'; },
+    async forward(from, to) { const g = games.get(from); if (g) { g.status = 'closed'; g.def = { ...g.def, next: to }; } },
     watch(code, on) {
       const w = { code, on };
       watchers.add(w);

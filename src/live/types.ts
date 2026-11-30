@@ -8,6 +8,8 @@ export interface LiveBackend {
   // host
   publish(title: string, def: PhoneDef, reuseCode?: string): Promise<string>;
   close(code: string): Promise<void>;
+  /** The host moved on to another game: phones still on `from` follow to `to`. */
+  forward(from: string, to: string): Promise<void>;
   /** `players` gets the card numbers held on phones (one per phone card). */
   watch(code: string, on: { players(cards: number[]): void; claim(c: LiveClaim): void }): () => void;
   // players

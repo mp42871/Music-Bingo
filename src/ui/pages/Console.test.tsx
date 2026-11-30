@@ -214,6 +214,21 @@ describe('live play', () => {
     expect(await within(tracker).findByRole('button', { name: '#7777 (on a phone)' })).toBeInTheDocument();
   });
 
+  test('a new game sends phones from the previous game over to it', async () => {
+    const { createFakeBackend } = await import('../../live/fake');
+    const { setLiveBackend } = await import('../../live/config');
+    const fake = createFakeBackend();
+    setLiveBackend(fake);
+    const { set } = generateCardSet(pool, layout(), { seed: 1, count: 10, startNumber: 1 });
+    const old = await fake.publish('Last game', { v: 2, seed: 1, layout: set.layout, title: 'x', cats: [], s: [] });
+    await repo.setSetting('liveLastCode', old);
+    await setup();
+    const code = (await screen.findByText(/Live: \d{4}/)).textContent!.match(/\d{4}/)![0];
+    await waitFor(async () => expect((await fake.getGame(old))!.def.next).toBe(code));
+    expect((await fake.getGame(old))!.status).toBe('closed');
+    expect(await repo.getSetting('liveLastCode', '')).toBe(code);
+  });
+
   test('ending the game closes it for phones', async () => {
     const { createFakeBackend } = await import('../../live/fake');
     const { setLiveBackend } = await import('../../live/config');

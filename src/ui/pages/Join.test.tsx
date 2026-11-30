@@ -149,3 +149,51 @@ test('only the phone holding a card can claim BINGO with it', async () => {
   await fake.claim(code, 8, 'Ann', 'phone-a');
   expect(fake.claims).toHaveLength(1);
 });
+
+describe('following the host into the next game', () => {
+  beforeEach(async () => { (await import('./Join')).setJoinPollMs(40); });
+
+  test('players move to the next game by themselves, keeping their name and cards that still fit', async () => {
+    const set = generateCardSet(catPool(), layout(), { seed: 4, count: 10, startNumber: 1 }).set;
+    const sameSet = await fake.publish('Party Bingo', liveDef({ ...set, id: 'set-A', style: undefined }));
+    open(`/join/${sameSet}`);
+    await userEvent.type(await screen.findByLabelText('Your first name (optional)'), 'Ann');
+    await userEvent.type(screen.getByLabelText('Card number'), '3');
+    await userEvent.click(screen.getByRole('button', { name: 'Use this card' }));
+    await screen.findByTestId('card-number');
+    await userEvent.click(screen.getByRole('button', { name: '+ Add a card' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Give me a random card' }));
+    const phoneNo = Math.max(...fake.players.map((x) => x.cardNumber));
+    // host starts round two with the same paper cards
+    const next = await fake.publish('Round Two', liveDef({ ...set, id: 'set-A', style: undefined }));
+    await fake.forward(sameSet, next);
+    expect(await screen.findByText('Round Two')).toBeInTheDocument();
+    expect(await screen.findByRole('status')).toHaveTextContent(`You’re in with card #0003, #${phoneNo}`);
+    expect(fake.players.filter((x) => x.code === next).map((x) => [x.cardNumber, x.name])).toEqual([[3, 'Ann'], [phoneNo, 'Ann']]);
+  });
+
+  test('a paper-card number from different printed cards is dropped, with a note', async () => {
+    const setA = generateCardSet(catPool(), layout(), { seed: 4, count: 10, startNumber: 1 }).set;
+    const a = await fake.publish('Game A', liveDef({ ...setA, id: 'A', style: undefined }));
+    open(`/join/${a}`);
+    await userEvent.type(await screen.findByLabelText('Card number'), '3');
+    await userEvent.click(screen.getByRole('button', { name: 'Use this card' }));
+    await screen.findByTestId('card-number');
+    const setB = generateCardSet(catPool(), layout(), { seed: 9, count: 10, startNumber: 1 }).set;
+    const b = await fake.publish('Game B', liveDef({ ...setB, id: 'B', style: undefined }));
+    await fake.forward(a, b);
+    expect(await screen.findByText(/Card #0003 isn’t in this game — pick a card/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Give me a random card' })).toBeInTheDocument();
+  });
+
+  test('an ended game keeps waiting for the next one', async () => {
+    open(`/join/${code}`);
+    await screen.findByRole('button', { name: 'Give me a random card' });
+    await fake.close(code);
+    expect(await screen.findByText(/when the host starts the next game, you’ll be taken to it/)).toBeInTheDocument();
+    const set = generateCardSet(catPool(), layout(), { seed: 4, count: 10, startNumber: 1 }).set;
+    const next = await fake.publish('Next One', liveDef({ ...set, style: undefined }));
+    await fake.forward(code, next);
+    expect(await screen.findByText('Next One')).toBeInTheDocument();
+  });
+});

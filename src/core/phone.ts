@@ -15,6 +15,10 @@ export interface PhoneDef {
   printed?: [number, (number | string | null)[]][];
   /** The printed card numbers in this game, e.g. "1-40" or "1-40,61-80" (phone links without `printed`). */
   nums?: string;
+  /** Live play: the card set behind this game (a following game with the same set keeps paper-card numbers). */
+  set?: string;
+  /** Live play: the host started another game — phones move to this code. */
+  next?: string;
 }
 
 /** "1-5,9" from [1,2,3,4,5,9]. */

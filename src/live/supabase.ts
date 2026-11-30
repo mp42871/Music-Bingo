@@ -43,6 +43,12 @@ export function createSupabaseBackend(url: string, key: string): LiveBackend {
       await ensureHost();
       await sb.from('live_games').update({ status: 'closed' }).eq('code', code);
     },
+    async forward(from, to) {
+      const uid = await ensureHost();
+      const { data } = await sb.from('live_games').select('def').eq('code', from).eq('host', uid).maybeSingle();
+      if (!data) return;
+      await sb.from('live_games').update({ def: { ...(data.def as object), next: to }, status: 'closed' }).eq('code', from).eq('host', uid);
+    },
     watch(code, on) {
       const count = async () => {
         const { data } = await sb.from('live_players').select('card_number').eq('code', code);

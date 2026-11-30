@@ -8,7 +8,7 @@ import { setPhoneDef } from './phoneLink';
 import { createSpotifyPort } from './spotifyPort';
 import { DEFAULT_STYLE } from '../core/style';
 import type { CardSet, ClipSettings, Game, Song } from '../core/types';
-import { getCardSet, getGame, saveGame } from '../db/repo';
+import { getCardSet, getGame, getSetting, saveGame, setSetting } from '../db/repo';
 import { liveSongsFor } from './liveSongs';
 import { withLatestFiles } from '../core/offline';
 import { getAccessToken } from '../spotify/auth';
@@ -227,6 +227,10 @@ export const useGame = create<GameStore>((set, get) => ({
       const code = await backend.publish(game.name, liveDef(cardSet), game.liveCode);
       if (get().game?.id !== game.id) return;
       if (game.liveCode !== code) { const next = { ...get().game!, liveCode: code }; set({ game: next }); await saveGame(next); }
+      // Players still on the previous game's page follow to this one — no new QR code needed.
+      const last = await getSetting('liveLastCode', '');
+      if (last && last !== code) await backend.forward(last, code).catch(() => {});
+      await setSetting('liveLastCode', code);
       const proj = await hostProject();
       const url = proj?.url ?? '', key = proj?.key ?? '';
       const base = window.location.href.split('#')[0].split('?')[0];

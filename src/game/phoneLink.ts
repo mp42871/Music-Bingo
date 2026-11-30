@@ -16,6 +16,7 @@ export function liveDef(set: CardSet): PhoneDef {
   const active = (set.songs ?? []).filter((s) => !s.excluded);
   const index = new Map(active.map((s, i) => [s.id, i]));
   delete def.nums;
+  def.set = set.id;
   def.printed = set.cards.map((c) => [c.number, c.cells.map((x) => (x.kind === 'free' ? null : x.kind === 'artist' ? x.artist : index.get(x.songId) ?? null))]);
   return def;
 }
