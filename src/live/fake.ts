@@ -22,6 +22,7 @@ export function createFakeBackend(): LiveBackend & { claims: LiveClaim[]; player
       const w = { code, on };
       watchers.add(w);
       on.players(players.filter((p) => p.code === code).map((p) => p.cardNumber));
+      for (const c of claims) if (c.code === code && c.at > Date.now() - 120_000) on.claim(c); // like after a refresh
       return () => watchers.delete(w);
     },
     async getGame(code) { const g = games.get(code); return g ? { code, ...g } : null; },

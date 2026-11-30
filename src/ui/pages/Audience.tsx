@@ -46,7 +46,7 @@ export default function Audience() {
                 style={{ height: playing ? undefined : '0.5rem', animation: playing ? `eq 0.${5 + (i % 5)}s ease-in-out ${(i % 7) / 10}s infinite alternate` : 'none' }} />
             ))}
           </div>
-          <div className="font-display text-[9rem] leading-none tabular-nums md:text-[12rem]">{m.callNumber || '–'}</div>
+          <div className={`font-display leading-none tabular-nums ${m.hints?.length || m.shown ? 'text-[6rem] md:text-[8rem]' : 'text-[9rem] md:text-[12rem]'}`}>{m.callNumber || '–'}</div>
           <div className="text-2xl text-dim">song {m.callNumber} of {m.total}</div>
           {playing && (
             <div data-testid="audience-countdown" className="flex items-baseline gap-3">

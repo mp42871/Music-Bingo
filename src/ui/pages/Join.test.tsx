@@ -197,3 +197,15 @@ describe('following the host into the next game', () => {
     expect(await screen.findByText('Next One')).toBeInTheDocument();
   });
 });
+
+test('a refresh on weak Wi-Fi keeps the player’s cards on screen while it reconnects', async () => {
+  const first = open(`/join/${code}`);
+  await userEvent.click(await screen.findByRole('button', { name: 'Give me a random card' }));
+  const label = (await screen.findByTestId('card-number')).textContent;
+  first.unmount();
+  const getGame = vi.spyOn(fake, 'getGame').mockRejectedValue(new Error('Failed to fetch'));
+  open(`/join/${code}`); // the refresh, with no connection
+  expect(await screen.findByText(/Connection lost — reconnecting/)).toBeInTheDocument();
+  expect(screen.getByTestId('card-number').textContent).toBe(label);
+  getGame.mockRestore();
+});

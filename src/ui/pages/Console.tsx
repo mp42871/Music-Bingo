@@ -63,6 +63,18 @@ export default function Console() {
     };
   }, [gameId]);
 
+  // An accidental refresh or close mid-game: ask first (the spot in the song is saved either way).
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => {
+      const { game, cs } = useGame.getState();
+      if (!game || game.status === 'finished' || !cs || cs.phase === 'idle' || cs.phase === 'done') return;
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, []);
+
   // Drive clip timing (keeps running when this tab is in the background).
   useEffect(() => startTicker(() => useGame.getState().ctrl?.tick(), 250), []);
 
@@ -114,7 +126,8 @@ export default function Console() {
   const inOrder = new Set(ctrl.fullOrder());
   const removed = game.pool.songs.filter((s) => !s.excluded && !inOrder.has(s.id)).map((s) => s.id);
   const recorded = round?.winners.map((w) => w.cardNumber) ?? [];
-  const hintsMax = cur ? songHints(cur).length : 0;
+  const show = game.settings.screenShows ?? 'none';
+  const hintsMax = cur ? songHints(cur).filter((h) => !(show !== 'none' && show !== 'title' && /^Artist/.test(h)) && !((show === 'title' || show === 'both') && /^Title/.test(h))).length : 0;
   const currentHints = songExtras(game, cs, cur, g.hintLevel).hints ?? [];
   const hintsShown = currentHints.length;
 

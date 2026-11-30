@@ -319,7 +319,8 @@ export function songExtras(game: Game, cs: ControllerState, cur: Song | undefine
     ...(show === 'title' || show === 'both' ? { title: songLabel(cur) } : {}),
     ...(show === 'artist' || show === 'both' ? { artist: cur.artist } : {}),
   };
-  const all = songHints(cur);
+  // No point hinting at what's already on screen.
+  const all = songHints(cur).filter((h) => !(shown?.artist && /^Artist/.test(h)) && !(shown?.title && /^Title/.test(h)));
   const n = hintCount(hintLevel, game.settings.hintEverySec ?? 0, cs.clipElapsedMs, all.length);
   return { shown, hints: n ? all.slice(0, n) : undefined };
 }

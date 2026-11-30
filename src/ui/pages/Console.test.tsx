@@ -328,7 +328,36 @@ test('players’ screen can show the artist or title, and the host can give hint
   const s = useGame.getState();
   expect(songExtras(s.game!, s.cs!, cur, s.hintLevel).shown).toEqual({ artist: cur.artist });
   await userEvent.click(screen.getByRole('button', { name: /Give a hint/ }));
-  expect(await screen.findByText(/On screen:/)).toHaveTextContent(cur.year ? `Released in ${cur.year}` : /Artist starts with/);
+  expect(await screen.findByText(/On screen:/)).toHaveTextContent(cur.year ? `Released in ${cur.year}` : /Title:/);
+  expect(screen.getByText(/On screen:/)).not.toHaveTextContent(/Artist/); // the artist is already on screen
   await userEvent.selectOptions(screen.getByLabelText('Automatic hints'), '12');
   expect(useGame.getState().game!.settings.hintEverySec).toBe(12);
+});
+
+test('an accidental refresh mid-game asks first', async () => {
+  await setup();
+  const idle = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(idle);
+  expect(idle.defaultPrevented).toBe(false); // nothing playing yet
+  await userEvent.keyboard(' ');
+  await waitFor(() => expect(useGame.getState().cs?.phase).toBe('playing'));
+  const playing = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(playing);
+  expect(playing.defaultPrevented).toBe(true);
+});
+
+test('after the host refreshes, recent BINGO claims come back', async () => {
+  const { createFakeBackend } = await import('../../live/fake');
+  const { setLiveBackend } = await import('../../live/config');
+  const fake = createFakeBackend();
+  setLiveBackend(fake);
+  await setup();
+  const code = (await screen.findByText(/Live: \d{4}/)).textContent!.match(/\d{4}/)![0];
+  await act(async () => { await fake.join(code, 2, 'Lee', 'phoneL'); await fake.claim(code, 2, 'Lee', 'phoneL'); });
+  expect(await screen.findByText(/Lee · card #0002/)).toBeInTheDocument();
+  cleanup(); // the host refreshes
+  useGame.getState().unload();
+  render(<MemoryRouter initialEntries={['/console/g1']}><Routes><Route path="/console/:gameId" element={<Console />} /></Routes></MemoryRouter>);
+  expect(await screen.findByText(/Lee · card #0002/)).toBeInTheDocument();
+  setLiveBackend(undefined);
 });

@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { joinBackendFor } from '../../live/config';
 import { deviceId, type LiveBackend, type LiveGame } from '../../live/types';
 import { phoneCard } from '../../core/phone';
+import { useNoPullToRefresh } from '../hooks/useNoPullToRefresh';
 
 let pollMs = 6000;
 /** Tests use a short interval. */
@@ -44,6 +45,7 @@ export default function Join() {
   const [err, setErr] = useState<string | null>(null);
   const [carried, setCarried] = useState<{ kept: number[]; dropped: number[] } | null>(null);
   const [ready, setReady] = useState(false);
+  const [offline, setOffline] = useState(false);
   const p = params.get('p');
 
   useEffect(() => { void joinBackendFor(params.get('p')).then(setBackend); }, [params]);
@@ -56,11 +58,20 @@ export default function Join() {
       .then(async (g) => {
         if (!alive) return;
         if (g && g.status === 'open') { const c = await carryInto(backend, g).catch(() => null); if (alive) setCarried(c); }
-        if (alive) { setGame(g); setReady(true); }
+        if (g) write(`mb.join.game.${code}`, g);
+        if (alive) { setGame(g); setOffline(false); setReady(true); }
       })
-      .catch((e) => { if (alive) { setErr(e instanceof Error ? e.message : String(e)); setGame(null); } });
+      .catch((e) => {
+        if (!alive) return;
+        // A refresh on weak Wi-Fi: keep showing this phone's cards from the last copy while it reconnects.
+        const cached = read<LiveGame>(`mb.join.game.${code}`);
+        if (cached && read<Saved>(`mb.join.${code}`)?.cards?.length) { setGame(cached); setOffline(true); setReady(true); return; }
+        setErr(e instanceof Error ? e.message : String(e)); setGame(null);
+      });
     return () => { alive = false; };
   }, [code, backend]);
+
+  useNoPullToRefresh();
 
   // Keep an eye on the game: when the host starts the next one, follow it (no new QR code needed).
   useEffect(() => {
@@ -68,6 +79,8 @@ export default function Join() {
     const t = setInterval(async () => {
       const g = await backend.getGame(code).catch(() => undefined);
       if (g === undefined) return; // offline for a moment: try again next time
+      setOffline(false);
+      if (g) write(`mb.join.game.${code}`, g);
       const next = g?.def.next;
       if (next && next !== code) {
         const saved = read<Saved>(`mb.join.${code}`);
@@ -111,6 +124,7 @@ export default function Join() {
         <h1 className="font-display text-xl">{game.title}</h1>
         <span className="chip text-xs">Game {code}</span>
       </div>
+      {offline && <p role="status" className="rounded-lg border border-peak/50 bg-peak/10 px-3 py-2">Connection lost — reconnecting… Your cards are safe; keep daubing.</p>}
       {carried && (
         <p role="status" className="rounded-lg border border-ok/40 bg-ok/10 px-3 py-2">
           <strong>New game: {game.title}.</strong>{' '}

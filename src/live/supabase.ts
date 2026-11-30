@@ -55,6 +55,10 @@ export function createSupabaseBackend(url: string, key: string): LiveBackend {
         on.players((data ?? []).map((r: { card_number: number }) => r.card_number));
       };
       void count();
+      // After a refresh, bring back BINGO claims from the last couple of minutes.
+      void sb.from('live_claims').select('id,code,card_number,name,created_at').eq('code', code)
+        .gt('created_at', new Date(Date.now() - 120_000).toISOString())
+        .then(({ data }) => { for (const r of data ?? []) on.claim({ id: String(r.id), code: r.code, cardNumber: r.card_number, name: r.name ?? '', at: Date.parse(r.created_at) }); });
       const ch = sb.channel(`live-${code}`)
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'live_players', filter: `code=eq.${code}` }, () => void count())
         .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'live_players' }, () => void count())

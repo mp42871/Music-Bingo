@@ -5,8 +5,11 @@ import { hashSeed } from '../../core/rng';
 import { PlayerCards } from '../components/PlayerCards';
 
 /** Phone cards without live play: everything comes from the link (QR), nothing goes back to the host. */
+import { useNoPullToRefresh } from '../hooks/useNoPullToRefresh';
+
 export default function Phone() {
   const [params] = useSearchParams();
+  useNoPullToRefresh();
   const raw = params.get('d') ?? '';
   const def = useMemo<PhoneDef | null>(() => { try { return decodePhoneDef(raw); } catch { return null; } }, [raw]);
   if (!def) return (
