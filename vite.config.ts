@@ -10,7 +10,10 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // We decide when to switch to a new version (src/app/registerUpdates.ts): at once on player pages,
+      // with a button on the DJ console so a song is never cut off.
+      registerType: 'prompt',
+      injectRegister: false,
       includeAssets: ['icon.svg'],
       manifest: {
         name: 'Music Bingo DJ',

@@ -17,6 +17,10 @@ export interface AudienceMessage {
   winners: number;
   /** Shown while the song plays, per the host's "players' screen shows" choice. */
   shown?: { title?: string; artist?: string };
+  /** The host ended the game. */
+  ended?: boolean;
+  /** Winners recorded across all rounds (for the game-over screen). */
+  totalWinners?: number;
   /** Hints given so far for this song. */
   hints?: string[];
 }

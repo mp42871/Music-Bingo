@@ -20,6 +20,7 @@ import { ClaimPanel } from '../console/ClaimPanel';
 import { cardNo } from '../components/CardGrid';
 import { autoBackupOnClick } from '../../drive/backup';
 import { startTicker } from '../../game/ticker';
+import { useUpdate } from '../../app/updateStore';
 import { driveService } from '../../drive/service';
 import { Readiness } from '../components/Readiness';
 import { useOnline } from '../../app/online';
@@ -27,6 +28,7 @@ import { useSpotify } from '../../app/spotifyStore';
 import { listAudio } from '../../db/audio';
 
 export default function Console() {
+  const update = useUpdate();
   const { gameId } = useParams();
   const nav = useNavigate();
   const g = useGame();
@@ -147,6 +149,12 @@ export default function Console() {
         <button type="button" className="btn" onClick={() => { if (cs.phase === 'playing' || cs.phase === 'gap') void ctrl.togglePause(); setQuick(true); }}>⚡ Quick game</button>
         <button type="button" className="btn btn-b" onClick={() => openCheck('open')}>Check a card</button>
       </div>
+      {update.ready && (
+        <div role="status" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-deck-a/60 bg-deck-a/10 px-4 py-3">
+          <p className="flex-1"><strong>An update is ready.</strong> Reload between songs — the game picks up where it is.</p>
+          <button type="button" className="btn btn-a" onClick={async () => { await useGame.getState().persist(); update.apply(); }}>Update now</button>
+        </div>
+      )}
       {!g.live.code && g.live.error && (
         <div role="alert" aria-label="Live play problem" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-peak/60 bg-peak/10 px-4 py-3">
           <p className="flex-1"><strong>Phones can’t join yet.</strong> {g.live.error}</p>

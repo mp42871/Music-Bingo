@@ -303,6 +303,7 @@ function broadcast() {
     ...songExtras(game, cs, cur, hintLevel),
     phoneUrl: showQr && cardSet ? phoneUrl(setPhoneDef(cardSet)) : undefined,
     showQr, winners: r?.winners.length ?? 0,
+    ended: game.status === 'finished', totalWinners: game.rounds.reduce((n, x) => n + x.winners.length, 0),
     live: useGame.getState().live.code ? { code: useGame.getState().live.code!, joinUrl: useGame.getState().live.joinUrl!, site: useGame.getState().live.typed ? useGame.getState().live.site : '' } : undefined,
   };
   try { channel.postMessage(msg); } catch { /* window closed */ }

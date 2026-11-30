@@ -36,6 +36,13 @@ export default function Audience() {
           <div className="font-display text-6xl"><span className="text-deck-a glow-a">Music</span> <span className="text-deck-b glow-b">Bingo</span></div>
           <p className="mt-4 text-xl text-dim">Waiting for the DJ…</p>
         </div>
+      ) : m.ended ? (
+        <div data-testid="audience-game-over" className="relative flex flex-col items-center gap-6">
+          <div className="font-display text-[6rem] leading-none md:text-[9rem]"><span className="text-deck-a glow-a">Game</span> <span className="text-deck-b glow-b">over!</span></div>
+          <div className="text-4xl">Thanks for playing {m.title}</div>
+          <div className="text-2xl text-dim">{m.callNumber} songs played{m.totalWinners ? ` · ${m.totalWinners} winner${m.totalWinners === 1 ? '' : 's'}` : ''}</div>
+          <div className="mt-6 text-2xl text-dim">Stay tuned — the next game’s join code will appear here.</div>
+        </div>
       ) : (
         <div className="relative flex w-full max-w-6xl flex-col items-center gap-8">
           <div className="font-display text-4xl md:text-5xl">{m.title}</div>

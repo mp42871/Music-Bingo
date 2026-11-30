@@ -34,3 +34,14 @@ test('the players’ screen shows the artist/title the host chose, and hints', a
   expect(screen.getByTestId('audience-hints')).toHaveTextContent('D______ Q____');
   ch.close();
 });
+
+test('the players’ screen shows Game over when the host ends the game', async () => {
+  render(<Audience />);
+  const ch = new BroadcastChannel('music-bingo-audience');
+  await act(async () => { ch.postMessage(msg({ ended: true, phase: 'done', callNumber: 31, totalWinners: 3 })); await new Promise((r) => setTimeout(r, 30)); });
+  const over = await screen.findByTestId('audience-game-over');
+  expect(over).toHaveTextContent('Game over!');
+  expect(over).toHaveTextContent('31 songs played · 3 winners');
+  expect(screen.queryByTestId('audience-countdown')).toBeNull();
+  ch.close();
+});

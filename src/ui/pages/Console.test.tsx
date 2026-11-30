@@ -361,3 +361,24 @@ test('after the host refreshes, recent BINGO claims come back', async () => {
   expect(await screen.findByText(/Lee · card #0002/)).toBeInTheDocument();
   setLiveBackend(undefined);
 });
+
+test('ending the game tells the players’ screen', async () => {
+  await setup();
+  const ch = new BroadcastChannel('music-bingo-audience');
+  const got: { ended?: boolean }[] = [];
+  ch.onmessage = (e) => { if (e.data?.type === 'state') got.push(e.data); };
+  await userEvent.click(screen.getByRole('button', { name: 'End round' }));
+  await userEvent.click(within(await screen.findByRole('dialog', { name: 'Next round' })).getByRole('button', { name: 'End game' }));
+  await waitFor(() => expect(got.some((m) => m.ended)).toBe(true));
+  ch.close();
+});
+
+test('a new version waits for the host on the DJ console: Update now saves the spot, then reloads', async () => {
+  const { useUpdate } = await import('../../app/updateStore');
+  const apply = vi.fn();
+  await setup();
+  act(() => useUpdate.setState({ ready: true, apply }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Update now' }));
+  await waitFor(() => expect(apply).toHaveBeenCalled());
+  act(() => useUpdate.setState({ ready: false, apply: () => {} }));
+});
