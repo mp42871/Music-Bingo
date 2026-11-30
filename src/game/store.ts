@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { useSpotify } from '../app/spotifyStore';
 import { cleanTitle } from '../core/io';
+import { hintCount, songHints } from '../core/hints';
 import { masksFor, patternName } from '../core/patterns';
 import { phoneUrl } from '../core/phone';
 import { setPhoneDef } from './phoneLink';
@@ -84,6 +85,10 @@ interface GameStore {
   ctrl: GameController | null;
   cs: ControllerState | null;
   revealed: boolean;
+  /** Hints the host gave for the current song (resets each song). */
+  hintLevel: number;
+  hintSong: string | null;
+  giveHint(): void;
   showQr: boolean;
   errors: string[];
   source: Source | null;
@@ -117,7 +122,7 @@ export function songLabel(s: Song | undefined) {
 }
 
 export const useGame = create<GameStore>((set, get) => ({
-  game: null, cardSet: null, songs: new Map(), ctrl: null, cs: null, revealed: false, showQr: false, errors: [], source: null, live: NO_LIVE,
+  game: null, cardSet: null, songs: new Map(), ctrl: null, cs: null, revealed: false, hintLevel: 0, hintSong: null, showQr: false, errors: [], source: null, live: NO_LIVE,
   makePort: hybridPort,
 
   async load(id) {
@@ -132,7 +137,10 @@ export const useGame = create<GameStore>((set, get) => ({
     const songs = new Map(game.pool.songs.map((s) => [s.id, s]));
     set({ songs });
     const ctrl = new GameController(get().makePort(), [...game.callOrder], songs, game.settings, {
-      onState: (cs) => { set({ cs }); broadcast(); },
+      onState: (cs) => {
+        if ((cs.currentId ?? null) !== get().hintSong) set({ hintSong: cs.currentId ?? null, hintLevel: 0 });
+        set({ cs }); broadcast();
+      },
       onCall: (c) => {
         const g = get().game;
         if (!g) return;
@@ -168,6 +176,7 @@ export const useGame = create<GameStore>((set, get) => ({
   },
   dismissError(i) { set((s) => ({ errors: s.errors.filter((_, j) => j !== i) })); },
   setReveal(v) { set({ revealed: v }); broadcast(); },
+  giveHint() { set((s) => ({ hintLevel: s.hintLevel + 1 })); broadcast(); },
   setShowQr(v) { set({ showQr: v }); broadcast(); },
   updateSettings(p) {
     const { ctrl, game } = get();
@@ -277,7 +286,7 @@ export function roundMasks(g: Game, size: 3 | 4 | 5) {
 }
 
 function broadcast() {
-  const { game, cs, songs, revealed, showQr, cardSet } = useGame.getState();
+  const { game, cs, songs, revealed, showQr, cardSet, hintLevel } = useGame.getState();
   if (!channel || !game || !cs) return;
   const r = currentRound(game);
   const cur = cs.currentId ? songs.get(cs.currentId) : undefined;
@@ -287,6 +296,7 @@ function broadcast() {
     phase: cs.phase, gapRemainingMs: cs.gapRemainingMs, clipElapsedMs: cs.clipElapsedMs, clipMs: game.settings.clipSec * 1000,
     pattern: r ? patternName(r.patternId) : '', round: game.rounds.length,
     revealed: revealed && cur ? { title: songLabel(cur), artist: cur.artist, art: cur.artUrl } : null,
+    ...songExtras(game, cs, cur, hintLevel),
     phoneUrl: showQr && cardSet ? phoneUrl(setPhoneDef(cardSet)) : undefined,
     showQr, winners: r?.winners.length ?? 0,
     live: useGame.getState().live.code ? { code: useGame.getState().live.code!, joinUrl: useGame.getState().live.joinUrl!, site: useGame.getState().live.typed ? useGame.getState().live.site : '' } : undefined,
@@ -295,3 +305,17 @@ function broadcast() {
 }
 
 export function rebroadcast() { broadcast(); }
+
+/** What the players' screen shows about the current song: the host's choice, and hints so far. */
+export function songExtras(game: Game, cs: ControllerState, cur: Song | undefined, hintLevel: number): Pick<AudienceMessage, 'shown' | 'hints'> {
+  const active = !!cur && cs.phase !== 'idle' && cs.phase !== 'done';
+  if (!active || !cur) return {};
+  const show = game.settings.screenShows ?? 'none';
+  const shown = show === 'none' ? undefined : {
+    ...(show === 'title' || show === 'both' ? { title: songLabel(cur) } : {}),
+    ...(show === 'artist' || show === 'both' ? { artist: cur.artist } : {}),
+  };
+  const all = songHints(cur);
+  const n = hintCount(hintLevel, game.settings.hintEverySec ?? 0, cs.clipElapsedMs, all.length);
+  return { shown, hints: n ? all.slice(0, n) : undefined };
+}

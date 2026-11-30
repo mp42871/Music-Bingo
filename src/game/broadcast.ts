@@ -15,6 +15,10 @@ export interface AudienceMessage {
   /** Live play: how phones join. */
   live?: { code: string; joinUrl: string; site: string };
   winners: number;
+  /** Shown while the song plays, per the host's "players' screen shows" choice. */
+  shown?: { title?: string; artist?: string };
+  /** Hints given so far for this song. */
+  hints?: string[];
 }
 
 const NAME = 'music-bingo-audience';

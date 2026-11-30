@@ -55,6 +55,10 @@ export interface ClipSettings {
   autoAdvance: boolean; fadeSec: number; hideTitles: boolean;
   /** Where music comes from: Spotify when possible, your files first, or you play it yourself. */
   source: 'auto' | 'files' | 'manual';
+  /** What the players' screen shows about the song while it plays (default: nothing). */
+  screenShows?: 'none' | 'artist' | 'title' | 'both';
+  /** Automatic hints: one more every N seconds of the clip (0/undefined = only when the host taps Hint). */
+  hintEverySec?: number;
 }
 export type PrintTheme = 'neon' | 'vinyl' | 'minimal' | 'cassette' | 'festival' | 'holiday';
 export interface PrintStyle {

@@ -24,3 +24,13 @@ test('the countdown keeps moving between console updates (console tab in the bac
   expect(screen.getByTestId('audience-countdown')).toHaveTextContent(/0:1[89]/);
   ch.close();
 });
+
+test('the players’ screen shows the artist/title the host chose, and hints', async () => {
+  render(<Audience />);
+  const ch = new BroadcastChannel('music-bingo-audience');
+  await act(async () => { ch.postMessage(msg({ shown: { artist: 'ABBA' }, hints: ['Released in 1976', 'Title: D______ Q____  (2 words)'] })); await new Promise((r) => setTimeout(r, 30)); });
+  expect(await screen.findByTestId('audience-shown')).toHaveTextContent('ABBA');
+  expect(screen.getByTestId('audience-hints')).toHaveTextContent('Released in 1976');
+  expect(screen.getByTestId('audience-hints')).toHaveTextContent('D______ Q____');
+  ch.close();
+});

@@ -301,3 +301,19 @@ test('phones: the bingo count sits in a bar at the top of the console', async ()
   // it comes before the song deck in the page
   expect(bar.compareDocumentPosition(screen.getByRole('button', { name: 'End round' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
+
+test('players’ screen can show the artist or title, and the host can give hints', async () => {
+  await setup();
+  await userEvent.keyboard(' ');
+  await waitFor(() => expect(useGame.getState().cs?.phase).toBe('playing'));
+  const cur = useGame.getState().songs.get(useGame.getState().cs!.currentId!)!;
+  await userEvent.selectOptions(screen.getByLabelText('Players’ screen shows'), 'artist');
+  expect(useGame.getState().game!.settings.screenShows).toBe('artist');
+  const { songExtras } = await import('../../game/store');
+  const s = useGame.getState();
+  expect(songExtras(s.game!, s.cs!, cur, s.hintLevel).shown).toEqual({ artist: cur.artist });
+  await userEvent.click(screen.getByRole('button', { name: /Give a hint/ }));
+  expect(await screen.findByText(/On screen:/)).toHaveTextContent(cur.year ? `Released in ${cur.year}` : /Artist starts with/);
+  await userEvent.selectOptions(screen.getByLabelText('Automatic hints'), '12');
+  expect(useGame.getState().game!.settings.hintEverySec).toBe(12);
+});

@@ -54,6 +54,18 @@ export default function Audience() {
               <span className="text-2xl text-dim">left in this song</span>
             </div>
           )}
+          {!m.revealed && m.shown && (m.shown.title || m.shown.artist) && (
+            <div data-testid="audience-shown" className="rounded-2xl border border-rail bg-booth/80 px-8 py-5 text-center">
+              {m.shown.title && <div className="text-5xl font-bold">{m.shown.title}</div>}
+              {m.shown.artist && <div className={m.shown.title ? 'text-3xl text-dim' : 'text-5xl font-bold'}>{m.shown.artist}</div>}
+            </div>
+          )}
+          {!m.revealed && m.hints && m.hints.length > 0 && (
+            <div data-testid="audience-hints" className="flex flex-col items-center gap-2">
+              <div className="chip px-4 py-1 text-lg text-peak">💡 Hint{m.hints.length > 1 ? 's' : ''}</div>
+              {m.hints.map((h, i) => <div key={i} className="font-mono text-3xl md:text-4xl" style={{ letterSpacing: '0.06em' }}>{h}</div>)}
+            </div>
+          )}
           {gap && <div className="font-display text-4xl text-peak">Next song in {Math.max(1, Math.ceil(gapLeft / 1000))}</div>}
           {m.revealed && (
             <div className="flex items-center gap-6 rounded-2xl border border-rail bg-booth/80 px-8 py-5">

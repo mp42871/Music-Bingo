@@ -7,7 +7,8 @@ import { setPhoneDef } from '../../game/phoneLink';
 import { liveWinners } from '../../core/check';
 import { findCard } from '../../core/claim';
 import { patternName } from '../../core/patterns';
-import { currentRound, hybridPort, roundMasks, useGame } from '../../game/store';
+import { currentRound, hybridPort, roundMasks, songExtras, useGame } from '../../game/store';
+import { songHints } from '../../core/hints';
 import { ClipSettingsPanel } from '../components/ClipSettingsPanel';
 import { Deck } from '../console/Deck';
 import { DevicePicker } from '../console/DevicePicker';
@@ -113,6 +114,9 @@ export default function Console() {
   const inOrder = new Set(ctrl.fullOrder());
   const removed = game.pool.songs.filter((s) => !s.excluded && !inOrder.has(s.id)).map((s) => s.id);
   const recorded = round?.winners.map((w) => w.cardNumber) ?? [];
+  const hintsMax = cur ? songHints(cur).length : 0;
+  const currentHints = songExtras(game, cs, cur, g.hintLevel).hints ?? [];
+  const hintsShown = currentHints.length;
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-5">
@@ -185,9 +189,32 @@ export default function Console() {
           <Transport cs={cs} onPrev={() => ctrl.previous()} onReplay={() => ctrl.replayLast()} onToggle={() => ctrl.togglePause()}
             onNext={() => ctrl.next()} onBack={() => ctrl.seekBy(-10_000)} onFwd={() => ctrl.seekBy(10_000)}
             onVolume={(v) => ctrl.setVolume(v)} onMute={() => ctrl.toggleMute()} onDuck={() => ctrl.toggleDuck()} />
+          <div className="panel flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
+            <label className="flex items-center gap-2">Players’ screen shows
+              <select aria-label="Players’ screen shows" value={game.settings.screenShows ?? 'none'}
+                onChange={(e) => { g.updateSettings({ screenShows: e.target.value as 'none' }); }}>
+                <option value="none">Nothing (guess!)</option>
+                <option value="artist">The artist</option>
+                <option value="title">The song title</option>
+                <option value="both">Artist and title</option>
+              </select>
+            </label>
+            <button type="button" className="btn" disabled={!cur || cs.phase === 'done' || hintsShown >= hintsMax}
+              onClick={() => g.giveHint()}>💡 Give a hint {cur ? `(${hintsShown}/${hintsMax})` : ''}</button>
+            <label className="flex items-center gap-2">Automatic hints
+              <select aria-label="Automatic hints" value={String(game.settings.hintEverySec ?? 0)}
+                onChange={(e) => g.updateSettings({ hintEverySec: Number(e.target.value) })}>
+                <option value="0">Off</option>
+                <option value="8">Every 8 s</option>
+                <option value="12">Every 12 s</option>
+                <option value="20">Every 20 s</option>
+              </select>
+            </label>
+            {currentHints.length > 0 && <p className="w-full text-dim">On screen: {currentHints.join(' · ')}</p>}
+          </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-dim">
             <span>Space play/pause</span><span>→ next</span><span>← previous</span><span>R replay</span><span>M mute</span><span>T talk over</span><span>↑↓ volume</span>
-            <label className="ml-auto flex items-center gap-2"><input type="checkbox" checked={g.revealed} onChange={(e) => g.setReveal(e.target.checked)} /> Show this song on the players’ screen</label>
+            <label className="ml-auto flex items-center gap-2"><input type="checkbox" checked={g.revealed} onChange={(e) => g.setReveal(e.target.checked)} /> Reveal this song on the players’ screen now</label>
             <label className="flex items-center gap-2"><input type="checkbox" checked={g.showQr} onChange={(e) => g.setShowQr(e.target.checked)} /> Show how to join on the players’ screen</label>
           </div>
           <Queue upcoming={upcoming} removed={removed} calls={game.calls} songs={songs}
