@@ -34,6 +34,7 @@ async function carryInto(backend: LiveBackend, game: LiveGame): Promise<{ kept: 
   return { kept, dropped };
 }
 import { PlayerCards } from '../components/PlayerCards';
+import { JoinAnother } from '../components/JoinAnother';
 
 export default function Join() {
   const { code } = useParams();
@@ -41,7 +42,6 @@ export default function Join() {
   const nav = useNavigate();
   const [backend, setBackend] = useState<LiveBackend | null | undefined>(undefined);
   const [game, setGame] = useState<LiveGame | null | undefined>(undefined);
-  const [typed, setTyped] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [carried, setCarried] = useState<{ kept: number[]; dropped: number[] } | null>(null);
   const [ready, setReady] = useState(false);
@@ -86,7 +86,10 @@ export default function Join() {
         const saved = read<Saved>(`mb.join.${code}`);
         write(CARRY, { to: next, name: saved?.name ?? '', numbers: (saved?.cards ?? []).map((c) => c.number), set: g!.def.set });
         nav(`/join/${next}${p ? `?p=${p}` : ''}`, { replace: true });
-      } else if (g && g.status !== game.status) setGame(g);
+      } else if (g && g.status !== game.status) {
+        if (g.status !== 'open') { navigator.vibrate?.([200, 100, 200]); document.title = 'Game over — Music Bingo'; }
+        setGame(g);
+      }
     }, pollMs);
     return () => clearInterval(t);
   }, [code, backend, game, nav, p]);
@@ -95,12 +98,7 @@ export default function Join() {
   if (!code) return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 p-6">
       <h1 className="font-display text-4xl"><span className="text-deck-a">Music</span> <span className="text-deck-b">Bingo</span></h1>
-      <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); if (typed.trim()) nav(`/join/${typed.trim()}${params.get('p') ? `?p=${params.get('p')}` : ''}`); }}>
-        <label className="grid gap-1"><span className="label">Game code</span>
-          <input aria-label="Game code" inputMode="numeric" autoFocus value={typed} onChange={(e) => setTyped(e.target.value.replace(/\D/g, '').slice(0, 6))} className="font-display text-4xl tracking-widest" placeholder="4821" />
-        </label>
-        <button className="btn btn-b py-3 text-lg" disabled={!typed}>Join</button>
-      </form>
+      <JoinAnother p={p} autoFocus />
     </main>
   );
 
@@ -108,13 +106,17 @@ export default function Join() {
   if (!game) return (
     <main className="mx-auto max-w-md p-6">
       <p className="text-lg">{err ?? (backend ? `No game with code ${code}. Check the code on the big screen.` : `No game with code ${code} on this site. Scan the QR code on the big screen instead.`)}</p>
-      <button type="button" className="btn mt-4" onClick={() => nav('/join')}>Try another code</button>
+      <div className="mt-4"><JoinAnother p={p} /></div>
     </main>
   );
   if (game.status !== 'open') return (
     <main className="mx-auto max-w-md p-6 text-lg">
-      <p>This game has ended. Thanks for playing!</p>
-      <p className="mt-2 text-base text-dim">Keep this page open — when the host starts the next game, you’ll be taken to it.</p>
+      <div role="alert" className="rounded-2xl border-2 border-peak bg-peak/10 p-4 text-center">
+        <div className="font-display text-3xl">Game over!</div>
+        <p className="mt-1">The host ended “{game.title}”. Thanks for playing!</p>
+      </div>
+      <p className="mt-4 text-base text-dim">Joining the next game? Keep this page open and you’ll be moved there automatically — or scan the new QR code or type its game code.</p>
+      <div className="mt-4"><JoinAnother p={p} /></div>
     </main>
   );
 

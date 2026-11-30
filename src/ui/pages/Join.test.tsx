@@ -190,7 +190,7 @@ describe('following the host into the next game', () => {
     open(`/join/${code}`);
     await screen.findByRole('button', { name: 'Give me a random card' });
     await fake.close(code);
-    expect(await screen.findByText(/when the host starts the next game, you’ll be taken to it/)).toBeInTheDocument();
+    expect(await screen.findByText(/you’ll be moved there automatically/)).toBeInTheDocument();
     const set = generateCardSet(catPool(), layout(), { seed: 4, count: 10, startNumber: 1 }).set;
     const next = await fake.publish('Next One', liveDef({ ...set, style: undefined }));
     await fake.forward(code, next);
@@ -208,4 +208,23 @@ test('a refresh on weak Wi-Fi keeps the player’s cards on screen while it reco
   expect(await screen.findByText(/Connection lost — reconnecting/)).toBeInTheDocument();
   expect(screen.getByTestId('card-number').textContent).toBe(label);
   getGame.mockRestore();
+});
+
+test('when the host ends the game, the phone says so and offers to scan or type the next game', async () => {
+  (await import('./Join')).setJoinPollMs(40);
+  const vibrate = vi.fn();
+  Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true });
+  open(`/join/${code}`);
+  await screen.findByRole('button', { name: 'Give me a random card' });
+  await fake.close(code);
+  expect(await screen.findByText('Game over!')).toBeInTheDocument();
+  expect(screen.getByText(/The host ended “Party Bingo”/)).toBeInTheDocument();
+  expect(vibrate).toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: '📷 Scan the QR code' })).toBeInTheDocument();
+  // typing another game's code goes there
+  const set = generateCardSet(catPool(), layout(), { seed: 4, count: 10, startNumber: 1 }).set;
+  const other = await fake.publish('Another Bingo', liveDef({ ...set, style: undefined }));
+  await userEvent.type(screen.getByLabelText('Game code'), other);
+  await userEvent.click(screen.getByRole('button', { name: 'Join' }));
+  expect(await screen.findByText('Another Bingo')).toBeInTheDocument();
 });
