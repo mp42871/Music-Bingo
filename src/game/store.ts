@@ -7,7 +7,9 @@ import { phoneUrl } from '../core/phone';
 import { setPhoneDef } from './phoneLink';
 import { createSpotifyPort } from './spotifyPort';
 import { DEFAULT_STYLE } from '../core/style';
-import type { CardSet, ClipSettings, Game, Song } from '../core/types';
+import type { Card, CardSet, ClipSettings, Game, Song } from '../core/types';
+import { planOrder } from '../core/plan';
+import { parseCardRange } from '../core/cardEdit';
 import { getCardSet, getGame, getSetting, saveGame, setSetting } from '../db/repo';
 import { liveSongsFor } from './liveSongs';
 import { withLatestFiles } from '../core/offline';
@@ -15,7 +17,7 @@ import { getAccessToken } from '../spotify/auth';
 import { liveBackend, encodeProject, hostProject, siteProject } from '../live/config';
 import type { LiveClaim } from '../live/types';
 import { liveDef } from './phoneLink';
-import { checkClaim, missingCount } from '../core/claim';
+import { checkClaim, findCard, missingCount } from '../core/claim';
 import { loadPlayer } from '../spotify/sdk';
 import { openChannel, type AudienceMessage } from './broadcast';
 import { createHybridPort } from './hybridPort';
@@ -109,6 +111,26 @@ interface GameStore {
   finish(): Promise<void>;
   markOrderSaved(): Promise<void>;
   persist(): Promise<void>;
+  /** The first-bingo plan for the current round, worked out from the cards in play. */
+  plan: PlanState | null;
+  setPlan(p: { inPlay?: string; firstBingoAt?: number }): Promise<void>;
+  replan(): void;
+}
+
+export interface PlanState {
+  /** Call number the host aimed for. */
+  target: number;
+  /** Call number of the first bingo with the current order (0 = a card already has it; null = never). */
+  firstAt: number | null;
+}
+
+/** Printed cards handed out (all of them when not set) plus every card held on a phone. */
+export function inPlayCards(set: CardSet, game: Game, phoneCards: number[]): Card[] {
+  const only = game.inPlay?.trim() ? new Set(parseCardRange(game.inPlay)) : null;
+  const printed = set.cards.filter((c) => !only || only.has(c.number));
+  const have = new Set(printed.map((c) => c.number));
+  const phones = phoneCards.filter((n) => !have.has(n)).map((n) => findCard(set, n)?.card).filter((c): c is Card => !!c);
+  return [...printed, ...phones];
 }
 
 let channel: BroadcastChannel | null = null;
@@ -124,6 +146,31 @@ export function songLabel(s: Song | undefined) {
 export const useGame = create<GameStore>((set, get) => ({
   game: null, cardSet: null, songs: new Map(), ctrl: null, cs: null, revealed: false, hintLevel: 0, hintSong: null, showQr: false, errors: [], source: null, live: NO_LIVE,
   makePort: hybridPort,
+  plan: null,
+  async setPlan(p) {
+    const g = get().game;
+    if (!g) return;
+    const next: Game = { ...g, ...p };
+    if (!next.inPlay?.trim()) delete next.inPlay;
+    if (!next.firstBingoAt || next.firstBingoAt < 1) delete next.firstBingoAt;
+    set({ game: next });
+    await saveGame(next);
+    get().replan();
+  },
+  replan() {
+    const { game, cardSet, ctrl, songs, live } = get();
+    if (!game || !cardSet || !ctrl || !game.firstBingoAt || game.status === 'finished') { set({ plan: null }); return; }
+    const round = currentRound(game);
+    const target = (round?.startCall ?? 0) + game.firstBingoAt;
+    const cards = inPlayCards(cardSet, game, live.phoneCards);
+    const masks = roundMasks(game, cardSet.layout.size);
+    const called = game.calls.map((c) => c.songId);
+    const upcoming = ctrl.upcoming();
+    if (round?.winners.length) { set({ plan: { target, firstAt: 0 } }); return; }
+    const r = planOrder({ cards, masks, songsById: songs, called, upcoming, target });
+    if (r.order.some((id, i) => id !== upcoming[i])) ctrl.reorder(r.order);
+    set({ plan: { target, firstAt: r.firstAt } });
+  },
 
   async load(id) {
     get().ctrl?.detach();
@@ -164,7 +211,8 @@ export const useGame = create<GameStore>((set, get) => ({
     }
     unwatch?.(); unwatch = null;
     // Show how to join from the start, so players can connect before the first song.
-    set({ game, cardSet, songs, ctrl, cs: ctrl.state, errors: [], revealed: false, source: null, live: NO_LIVE, showQr: true });
+    set({ game, cardSet, songs, ctrl, cs: ctrl.state, errors: [], revealed: false, source: null, live: NO_LIVE, showQr: true, plan: null });
+    get().replan();
     broadcast();
     if (game.status !== 'finished') void get().goLive();
     return true;
@@ -206,6 +254,7 @@ export const useGame = create<GameStore>((set, get) => ({
     const next = { ...g, rounds: [...g.rounds, { patternId, customMask, winners: [], startCall: g.calls.length }] };
     set({ game: next });
     await saveGame(next);
+    get().replan();
     broadcast();
   },
   async finish() {
@@ -240,7 +289,12 @@ export const useGame = create<GameStore>((set, get) => ({
       set({ live: { ...NO_LIVE, code, joinUrl, site, typed: !!sp && sp.url === url } });
       unwatch?.();
       unwatch = backend.watch(code, {
-        players: (cards) => set((st) => ({ live: { ...st.live, players: cards.length, phoneCards: [...new Set(cards)].sort((a, b) => a - b) } })),
+        players: (cards) => {
+          const phoneCards = [...new Set(cards)].sort((a, b) => a - b);
+          const changed = phoneCards.join() !== get().live.phoneCards.join();
+          set((st) => ({ live: { ...st.live, players: cards.length, phoneCards } }));
+          if (changed && get().game?.firstBingoAt) get().replan();
+        },
         claim: (c) => {
           const st = get();
           if (!st.game || !st.cardSet) return;

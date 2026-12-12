@@ -5,9 +5,9 @@ import { JoinQr } from '../components/JoinQr';
 import { phoneUrl } from '../../core/phone';
 import { setPhoneDef } from '../../game/phoneLink';
 import { liveWinners } from '../../core/check';
-import { findCard } from '../../core/claim';
 import { patternName } from '../../core/patterns';
-import { currentRound, hybridPort, roundMasks, songExtras, useGame } from '../../game/store';
+import { currentRound, hybridPort, inPlayCards, roundMasks, songExtras, useGame } from '../../game/store';
+import { GamePlan } from '../console/GamePlan';
 import { songHints } from '../../core/hints';
 import { ClipSettingsPanel } from '../components/ClipSettingsPanel';
 import { Deck } from '../console/Deck';
@@ -108,9 +108,7 @@ export default function Console() {
   // Printed cards plus every phone card in play (live play tells us which numbers phones hold).
   const live = useMemo(() => {
     if (!game || !cardSet) return [];
-    const printed = new Set(cardSet.cards.map((c) => c.number));
-    const extra = phoneCards.filter((n) => !printed.has(n)).map((n) => findCard(cardSet, n)?.card).filter((c) => !!c);
-    return liveWinners([...cardSet.cards, ...extra], game.calls, masks, songs).sort((a, b) => a - b);
+    return liveWinners(inPlayCards(cardSet, game, phoneCards), game.calls, masks, songs).sort((a, b) => a - b);
   }, [game, cardSet, masks, songs, phoneCards]);
 
   if (missing) return <main className="mx-auto max-w-7xl px-4 py-6">Game not found. <Link className="text-deck-a underline" to="/">Back</Link></main>;
@@ -243,7 +241,9 @@ export default function Console() {
             onRestore={(id) => ctrl.insert(id, upcoming.length)} onReplayCalled={(id) => ctrl.jumpTo(id)} />
         </div>
         <div className="flex flex-col gap-5">
-          <WinnerTracker live={live} recorded={recorded} onPhone={phoneCards} onCheck={(n) => openCheck(n)} />
+          <WinnerTracker live={live} recorded={recorded} onPhone={phoneCards} onCheck={(n) => openCheck(n)} inPlay={game.inPlay} />
+          <GamePlan printed={cardSet?.cards.map((c) => c.number) ?? []} inPlay={game.inPlay} firstBingoAt={game.firstBingoAt}
+            plan={g.plan} callsSoFar={game.calls.length} onSave={(p) => void g.setPlan(p)} />
           <div className="panel p-4">
             <h2 className="mb-2 font-bold">Offline</h2>
             <Readiness compact songs={[...(cur && cs.phase !== 'done' ? [cur] : []), ...upcoming.map((id) => songs.get(id)!).filter(Boolean)]}

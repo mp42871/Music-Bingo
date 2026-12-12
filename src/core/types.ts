@@ -77,6 +77,10 @@ export interface Game {
   liveCode?: string;
   /** Where the current song was when the host left the console, so it picks up there. */
   resumeAt?: ResumePoint;
+  /** Printed cards actually handed out, e.g. "1-35" (empty = every printed card). Phone cards always count. */
+  inPlay?: string;
+  /** Aim for each round's first bingo around this many songs into the round (empty = songs in random order). */
+  firstBingoAt?: number;
 }
 export interface ResumePoint { songId: string; positionMs: number; clipElapsedMs: number; clipStartMs: number }
 export interface AudioFile {

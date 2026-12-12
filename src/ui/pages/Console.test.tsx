@@ -382,3 +382,68 @@ test('a new version waits for the host on the DJ console: Update now saves the s
   await waitFor(() => expect(apply).toHaveBeenCalled());
   act(() => useUpdate.setState({ ready: false, apply: () => {} }));
 });
+
+describe('game plan: cards in play and a first-bingo target', () => {
+  const firstAt = async () => {
+    const { firstBingoAt } = await import('../../core/plan');
+    const { inPlayCards } = await import('../../game/store');
+    const s = useGame.getState();
+    const { masksFor } = await import('../../core/patterns');
+    const r = s.game!.rounds.at(-1)!;
+    return firstBingoAt(inPlayCards(s.cardSet!, s.game!, s.live.phoneCards), masksFor(r.patternId, 5), s.songs, s.game!.calls.map((c) => c.songId), s.ctrl!.upcoming());
+  };
+
+  test('aiming for song 12 arranges the songs so the first bingo comes on song 12', async () => {
+    await setup();
+    await userEvent.type(screen.getByLabelText('First bingo around song'), '12');
+    await userEvent.click(screen.getByRole('button', { name: 'Save plan' }));
+    expect(await screen.findByText('Set: the first bingo should come on song 12.')).toBeInTheDocument();
+    expect(await firstAt()).toBe(12);
+    expect((await repo.getGame('g1'))!.firstBingoAt).toBe(12);
+  });
+
+  test('only the paper cards handed out count — for the plan and for Cards with bingo', async () => {
+    const { set } = generateCardSet(pool, layout(), { seed: 1, count: 10, startNumber: 1 });
+    const row = set.cards[0].cells.slice(0, 5).map((c) => (c.kind === 'song' ? c.songId : ''));
+    await setup(row); // card #0001 already has a line
+    const tracker = screen.getByTestId('winner-tracker');
+    expect(within(tracker).getByText('#0001')).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Paper cards handed out'), '2-10');
+    await userEvent.click(screen.getByRole('button', { name: 'Save plan' }));
+    await waitFor(() => expect(within(screen.getByTestId('winner-tracker')).queryByText('#0001')).toBeNull());
+    expect(screen.getByText(/9 paper cards in play/)).toBeInTheDocument();
+  });
+
+  test('a new round is planned from where it starts', async () => {
+    await setup();
+    await act(async () => { await useGame.getState().setPlan({ firstBingoAt: 10 }); });
+    await userEvent.keyboard(' ');
+    await waitFor(() => expect(useGame.getState().game!.calls).toHaveLength(1));
+    await act(async () => { await useGame.getState().endRound([]); await useGame.getState().startRound('fourCorners'); });
+    expect(useGame.getState().plan).toEqual({ target: 11, firstAt: 11 }); // round 2 starts after song 1
+    expect(await firstAt()).toBe(11);
+  });
+
+  test('when a phone joins, the plan is checked again with that card too', async () => {
+    const { createFakeBackend } = await import('../../live/fake');
+    const { setLiveBackend } = await import('../../live/config');
+    const fake = createFakeBackend();
+    setLiveBackend(fake);
+    await setup();
+    const code = (await screen.findByText(/Live: \d{4}/)).textContent!.match(/\d{4}/)![0];
+    await act(async () => { await useGame.getState().setPlan({ firstBingoAt: 14 }); });
+    for (const n of [5001, 5002, 5003, 5004]) await act(async () => { await fake.join(code, n, '', `p${n}`); });
+    await waitFor(() => expect(useGame.getState().live.phoneCards).toHaveLength(4));
+    expect(await firstAt()).toBe(14);
+    setLiveBackend(undefined);
+  });
+});
+
+test('from round 2 on, the plan is described in songs of that round', async () => {
+  await setup();
+  await act(async () => { await useGame.getState().setPlan({ firstBingoAt: 10 }); });
+  await userEvent.keyboard(' ');
+  await waitFor(() => expect(useGame.getState().game!.calls).toHaveLength(1));
+  await act(async () => { await useGame.getState().endRound([]); await useGame.getState().startRound('fourCorners'); });
+  expect(await screen.findByText('Set: the first bingo should come on song 10 of this round (song 11 overall).')).toBeInTheDocument();
+});

@@ -1,6 +1,6 @@
 import { cardNo } from '../components/CardGrid';
 
-export function WinnerTracker({ live, recorded, onPhone = [], onCheck }: { live: number[]; recorded: number[]; onPhone?: number[]; onCheck(n: number): void }) {
+export function WinnerTracker({ live, recorded, onPhone = [], onCheck, inPlay }: { live: number[]; recorded: number[]; onPhone?: number[]; onCheck(n: number): void; inPlay?: string }) {
   return (
     <div className="panel p-4" data-testid="winner-tracker">
       <div className="mb-2 flex items-center justify-between">
@@ -17,7 +17,7 @@ export function WinnerTracker({ live, recorded, onPhone = [], onCheck }: { live:
             ))}
           </ul>
         )}
-      <p className="mt-2 text-xs text-dim">Includes printed cards nobody may be holding, and every card on a phone (📱). Wait for a shout, then check the card.</p>
+      <p className="mt-2 text-xs text-dim">{inPlay ? `Only paper cards handed out (${inPlay}) and cards on phones (📱).` : 'Includes printed cards nobody may be holding (set “Paper cards handed out” below), and every card on a phone (📱).'} Wait for a shout, then check the card.</p>
     </div>
   );
 }
