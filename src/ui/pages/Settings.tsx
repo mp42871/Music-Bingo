@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Switch } from '../components/Switch';
 import { useClean } from '../../app/cleanStore';
 import { useSpotify } from '../../app/spotifyStore';
 import { DEFAULT_CLIP } from '../../core/clip';
@@ -16,6 +17,7 @@ import { ThemeSection } from '../components/ThemeSection';
 export default function Settings() {
   const cleanOn = useClean((x) => x.on);
   const setClean = useClean((x) => x.set);
+  const [cleanMsg, setCleanMsg] = useState<string | null>(null);
   const sp = useSpotify();
   const [clientId, setClientId] = useState(sp.clientId);
   const [clip, setClip] = useState<ClipSettings>(DEFAULT_CLIP);
@@ -81,14 +83,10 @@ export default function Settings() {
           </div>
         </Section>
 
-        <Section title="Clean songs only" aside={cleanOn ? <span className="chip text-ok">On</span> : <span className="chip text-dim">Off</span>}>
-          <label className="flex items-start gap-3">
-            <input type="checkbox" className="mt-1" checked={cleanOn} onChange={(e) => void setClean(e.target.checked)} aria-label="Clean songs only" />
-            <span className="text-sm">
-              <strong>Skip songs with explicit lyrics</strong> — good for work events and family parties.
-              <span className="mt-1 block text-dim">Searches, instant playlists and quick games skip songs Spotify marks explicit (and pick the clean version of hand-picked songs). Explicit songs already in a playlist are marked <strong className="text-deck-b">E</strong> and left out of new cards — tick “Use” on one in the playlist to keep it anyway. Cards you already made and games already started don’t change.</span>
-            </span>
-          </label>
+        <Section title="Clean songs only" aside={<Switch on={cleanOn} onChange={(v) => { void setClean(v); setCleanMsg(v ? 'Clean songs only is ON — explicit songs will be skipped.' : 'Clean songs only is OFF.'); }} label="Clean songs only" />}>
+          <p className="text-sm"><strong>Skip songs with explicit lyrics</strong> — good for work events and family parties.</p>
+          {cleanMsg && <p role="status" className={`mt-2 rounded-lg border px-3 py-2 text-sm ${cleanOn ? 'border-ok/40 bg-ok/10 text-ok' : 'border-rail text-dim'}`}>{cleanMsg}</p>}
+          <p className="mt-2 text-sm text-dim">When it’s on: searches, instant playlists and quick games skip songs Spotify marks explicit (and pick the clean version of hand-picked songs). Explicit songs already in a playlist are marked <strong className="text-deck-b">E</strong> and left out of new cards — tick “Use” on one in the playlist to keep it anyway. Cards you already made and games already started don’t change.</p>
         </Section>
 
         <Section title="Even volume">

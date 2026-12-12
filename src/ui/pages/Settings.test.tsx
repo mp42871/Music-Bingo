@@ -83,7 +83,16 @@ test('the app theme can be changed in Settings', async () => {
 
 test('Clean songs only can be turned on in Settings', async () => {
   render(<MemoryRouter><Settings /></MemoryRouter>);
-  await userEvent.click(await screen.findByRole('checkbox', { name: 'Clean songs only' }));
+  const sw = await screen.findByRole('switch', { name: 'Clean songs only' });
+  expect(sw).toHaveAttribute('aria-checked', 'false');
+  expect(sw).toHaveTextContent('Off');
+  await userEvent.click(sw);
+  expect(sw).toHaveAttribute('aria-checked', 'true');
+  expect(sw).toHaveTextContent('On');
+  expect(screen.getByText('Clean songs only is ON — explicit songs will be skipped.')).toBeInTheDocument();
   await waitFor(async () => expect(await repo.getSetting('cleanOnly', false)).toBe(true));
+  await userEvent.click(sw);
+  expect(sw).toHaveAttribute('aria-checked', 'false');
+  await waitFor(async () => expect(await repo.getSetting('cleanOnly', true)).toBe(false));
   (await import('../../app/cleanStore')).useClean.setState({ on: false });
 });

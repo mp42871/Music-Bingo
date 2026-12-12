@@ -39,7 +39,8 @@
     color: var(--color-ink);
   }
   input[type="range"] { padding: 0; border: 0; accent-color: var(--color-deck-a); background: transparent; }
-  input[type="checkbox"], input[type="radio"] { accent-color: var(--color-deck-b); }
+  /* Tick boxes keep their size even next to long text (a squeezed one turned into a dot). */
+  input[type="checkbox"], input[type="radio"] { accent-color: var(--color-deck-b); flex-shrink: 0; width: 1.15rem; height: 1.15rem; padding: 0; min-width: 1.15rem; cursor: pointer; }
 }
 
 @layer components {
