@@ -49,6 +49,8 @@ export interface Winner { cardNumber: number; name?: string; prize?: string; atC
 export interface Round {
   patternId: string; customMask?: number[]; winners: Winner[];
   startCall: number; endCall?: number;
+  /** Card numbers the host took off the winners list (a wrong tap). */
+  removedWinners?: number[];
 }
 export interface ClipSettings {
   clipSec: number; gapSec: number;

@@ -42,14 +42,14 @@ export default function History() {
         <p role="alert" className="mb-4 rounded-lg border border-deck-b/50 bg-deck-b/10 px-3 py-2">Your games are saved here, but the last Google Drive backup didn’t finish ({backupErr}). It will try again on your next click while online, or open Settings → Google Drive and press Back up now.</p>
       )}
       {games?.length === 0 && <p className="text-dim">Games you run show up here with every song that was called.</p>}
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,22rem)_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
         <ul className="grid h-fit gap-2">
           {shown.map((g) => (
             <li key={g.id}>
               <button type="button" onClick={() => setOpenId(g.id)}
                 className={`panel w-full p-3 text-left ${openId === g.id ? 'border-deck-b' : 'hover:border-dim'}`}>
                 <div className="font-semibold">{g.name}</div>
-                <div className="text-sm text-dim">{new Date(g.createdAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} · {g.calls.length} songs · {g.rounds.reduce((a, r) => a + r.winners.length, 0)} winners{g.status !== 'finished' ? ' · in progress' : ''}</div>
+                <div className="text-sm text-dim">{new Date(g.createdAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} · {g.calls.length} songs · {((n) => `${n} winner${n === 1 ? '' : 's'}`)(g.rounds.reduce((a, r) => a + r.winners.length, 0))}{g.status !== 'finished' ? ' · in progress' : ''}</div>
               </button>
             </li>
           ))}
@@ -89,7 +89,7 @@ function GameDetail({ game, onDelete }: { game: Game; onDelete(): void }) {
         ))}
       </div>
       <h3 className="mb-2 font-semibold">Songs called</h3>
-      <ol className="grid gap-x-6 gap-y-1 text-sm md:grid-cols-2">
+      <ol className="grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-1 text-sm md:grid-cols-2">
         {game.calls.map((c, i) => {
           const s = songs.get(c.songId);
           return (

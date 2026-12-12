@@ -95,3 +95,26 @@ test('clear history does nothing if you cancel', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Clear history' }));
   expect(await repo.listGames()).toHaveLength(1);
 });
+
+test('recording a winner here keeps songs the DJ console played since this page opened', async () => {
+  await repo.saveGame(game('g1', 17, 1000));
+  render(<MemoryRouter initialEntries={['/check?game=g1']}><Check /></MemoryRouter>);
+  await userEvent.type(await screen.findByLabelText('Card number'), '42');
+  await userEvent.click(screen.getByRole('button', { name: 'Check' }));
+  await screen.findByText(/VALID/);
+  // meanwhile the console (another tab) played 3 more songs
+  await repo.saveGame(game('g1', 20, 1000));
+  await userEvent.click(screen.getByRole('button', { name: /Record winner/ }));
+  await waitFor(async () => {
+    const g = (await repo.getGame('g1'))!;
+    expect(g.rounds[0].winners.map((w) => w.cardNumber)).toEqual([42]);
+    expect(g.calls).toHaveLength(20);
+  });
+});
+
+test('Scan card QR works on any phone (opens the in-page camera)', async () => {
+  await repo.saveGame(game('g1', 17, 1000));
+  render(<MemoryRouter initialEntries={['/check?game=g1']}><Check /></MemoryRouter>);
+  await userEvent.click(await screen.findByRole('button', { name: '📷 Scan card QR' }));
+  expect(await screen.findByRole('dialog', { name: 'Scan the QR code' })).toBeInTheDocument();
+});

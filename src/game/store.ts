@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { savedThemeId } from '../app/themes';
 import { useSpotify } from '../app/spotifyStore';
 import { cleanTitle } from '../core/io';
 import { hintCount, songHints } from '../core/hints';
@@ -11,6 +12,7 @@ import type { Card, CardSet, ClipSettings, Game, Song } from '../core/types';
 import { planOrder } from '../core/plan';
 import { parseCardRange } from '../core/cardEdit';
 import { getCardSet, getGame, getSetting, saveGame, setSetting } from '../db/repo';
+import { mergeWinners, withoutWinner, withWinner } from '../core/winners';
 import { liveSongsFor } from './liveSongs';
 import { withLatestFiles } from '../core/offline';
 import { getAccessToken } from '../spotify/auth';
@@ -108,6 +110,8 @@ interface GameStore {
   endRound(winners: { cardNumber: number; name?: string; prize?: string }[]): Promise<void>;
   startRound(patternId: string, customMask?: number[]): Promise<void>;
   recordWinner(w: { cardNumber: number; name?: string; prize?: string; atCall: number }): Promise<void>;
+  /** Take a winner off the current round (a wrong tap). */
+  removeWinner(cardNumber: number): Promise<void>;
   finish(): Promise<void>;
   markOrderSaved(): Promise<void>;
   persist(): Promise<void>;
@@ -135,6 +139,27 @@ export function inPlayCards(set: CardSet, game: Game, phoneCards: number[]): Car
 
 let channel: BroadcastChannel | null = null;
 
+/**
+ * Save the console's game without losing winners recorded meanwhile on the Check page in another tab:
+ * those are merged in (and shown here) before writing.
+ */
+async function saveSafe(g: Game): Promise<void> {
+  const cur = await getGame(g.id);
+  const merged = cur ? mergeWinners(g, cur) : g;
+  if (merged !== g && useGame.getState().game?.id === g.id) {
+    useGame.setState((s) => ({ game: s.game ? mergeWinners(s.game, merged) : s.game }));
+    broadcast();
+  }
+  await saveGame(merged);
+}
+
+/** Another tab (the Check page) changed this game: pick up its winners now. */
+const DB_CHANNEL = 'music-bingo-games';
+let dbChannel: BroadcastChannel | null = null;
+export function announceGameChange(id: string) {
+  try { const ch = new BroadcastChannel(DB_CHANNEL); ch.postMessage({ type: 'game-changed', id }); ch.close(); } catch { /* old browser */ }
+}
+
 export function currentRound(g: Game) {
   return g.rounds.length ? g.rounds[g.rounds.length - 1] : null;
 }
@@ -154,7 +179,7 @@ export const useGame = create<GameStore>((set, get) => ({
     if (!next.inPlay?.trim()) delete next.inPlay;
     if (!next.firstBingoAt || next.firstBingoAt < 1) delete next.firstBingoAt;
     set({ game: next });
-    await saveGame(next);
+    await saveSafe(next);
     get().replan();
   },
   replan() {
@@ -193,7 +218,7 @@ export const useGame = create<GameStore>((set, get) => ({
         if (!g) return;
         const next = { ...g, status: 'live' as const, calls: [...g.calls, c], callOrder: get().ctrl?.fullOrder() ?? g.callOrder, resumeAt: undefined };
         set({ game: next, revealed: false });
-        void saveGame(next);
+        void saveSafe(next);
       },
       onError: (m) => set((s) => ({ errors: [...s.errors.slice(-3), m] })),
       onOrder: (order) => {
@@ -201,9 +226,22 @@ export const useGame = create<GameStore>((set, get) => ({
         if (!g) return;
         const next = { ...g, callOrder: order };
         set({ game: next });
-        void saveGame(next);
+        void saveSafe(next);
       },
     }, Date.now, Math.random, game.calls.map((c) => c.songId), game.status === 'finished' ? undefined : game.resumeAt);
+    if (!dbChannel) {
+      try {
+        dbChannel = new BroadcastChannel(DB_CHANNEL);
+        dbChannel.onmessage = async (e) => {
+          const g = useGame.getState().game;
+          if (e.data?.type !== 'game-changed' || !g || e.data.id !== g.id) return;
+          const cur = await getGame(g.id);
+          if (!cur) return;
+          const merged = mergeWinners(useGame.getState().game!, cur);
+          if (merged !== useGame.getState().game) { useGame.setState({ game: merged }); broadcast(); useGame.getState().replan(); }
+        };
+      } catch { /* old browser */ }
+    }
     if (!channel) {
       channel = openChannel();
       // A players' screen opened later asks for the current state.
@@ -229,15 +267,25 @@ export const useGame = create<GameStore>((set, get) => ({
   updateSettings(p) {
     const { ctrl, game } = get();
     ctrl?.updateSettings(p);
-    if (game) { const next = { ...game, settings: { ...game.settings, ...p } }; set({ game: next }); void saveGame(next); }
+    if (game) { const next = { ...game, settings: { ...game.settings, ...p } }; set({ game: next }); void saveSafe(next); }
   },
   async recordWinner(w) {
     const g = get().game;
     if (!g || !g.rounds.length) return;
-    const rounds = g.rounds.map((r, i) => (i === g.rounds.length - 1 ? { ...r, winners: [...r.winners.filter((x) => x.cardNumber !== w.cardNumber), w] } : r));
-    const next = { ...g, rounds };
+    const next = withWinner(g, w);
     set({ game: next });
-    await saveGame(next);
+    broadcast();
+    get().replan();
+    await saveSafe(next);
+  },
+  async removeWinner(cardNumber) {
+    const g = get().game;
+    if (!g || !g.rounds.length) return;
+    const next = withoutWinner(g, cardNumber);
+    set({ game: next });
+    broadcast();
+    get().replan();
+    await saveSafe(next);
   },
   async endRound() {
     const g = get().game;
@@ -245,7 +293,7 @@ export const useGame = create<GameStore>((set, get) => ({
     const rounds = g.rounds.map((r, i) => (i === g.rounds.length - 1 ? { ...r, endCall: g.calls.length } : r));
     const next = { ...g, rounds };
     set({ game: next });
-    await saveGame(next);
+    await saveSafe(next);
     broadcast();
   },
   async startRound(patternId, customMask) {
@@ -253,7 +301,7 @@ export const useGame = create<GameStore>((set, get) => ({
     if (!g) return;
     const next = { ...g, rounds: [...g.rounds, { patternId, customMask, winners: [], startCall: g.calls.length }] };
     set({ game: next });
-    await saveGame(next);
+    await saveSafe(next);
     get().replan();
     broadcast();
   },
@@ -263,7 +311,7 @@ export const useGame = create<GameStore>((set, get) => ({
     const rounds = g.rounds.map((r, i) => (i === g.rounds.length - 1 && r.endCall === undefined ? { ...r, endCall: g.calls.length } : r));
     const next = { ...g, rounds, status: 'finished' as const, callOrder: get().ctrl?.fullOrder() ?? g.callOrder };
     set({ game: next });
-    await saveGame(next);
+    await saveSafe(next);
     await get().stopLive();
   },
   async goLive() {
@@ -275,7 +323,7 @@ export const useGame = create<GameStore>((set, get) => ({
     try {
       const code = await backend.publish(game.name, liveDef(cardSet), game.liveCode);
       if (get().game?.id !== game.id) return;
-      if (game.liveCode !== code) { const next = { ...get().game!, liveCode: code }; set({ game: next }); await saveGame(next); }
+      if (game.liveCode !== code) { const next = { ...get().game!, liveCode: code }; set({ game: next }); await saveSafe(next); }
       // Players still on the previous game's page follow to this one — no new QR code needed.
       const last = await getSetting('liveLastCode', '');
       if (last && last !== code) await backend.forward(last, code).catch(() => {});
@@ -327,14 +375,14 @@ export const useGame = create<GameStore>((set, get) => ({
     if (!g) return;
     const next = { ...g, orderSavedAt: Date.now() };
     set({ game: next });
-    await saveGame(next);
+    await saveSafe(next);
   },
   async persist() {
     const { game, ctrl } = get();
     if (!game || !ctrl) return;
     const next = { ...game, callOrder: ctrl.fullOrder(), resumeAt: ctrl.resumePoint() ?? undefined };
     set({ game: next });
-    await saveGame(next);
+    await saveSafe(next);
   },
 }));
 
@@ -350,12 +398,14 @@ function broadcast() {
   const cur = cs.currentId ? songs.get(cs.currentId) : undefined;
   const style = { ...DEFAULT_STYLE, ...cardSet?.style };
   const msg: AudienceMessage = {
-    type: 'state', title: style.title || game.name, callNumber: game.calls.length, total: game.callOrder.length,
+    type: 'state', title: style.title || game.name,
+    callNumber: game.calls.length + (cs.phase === 'manual' && cs.currentId && !game.calls.some((c) => c.songId === cs.currentId) ? 1 : 0),
+    total: game.callOrder.length,
     phase: cs.phase, gapRemainingMs: cs.gapRemainingMs, clipElapsedMs: cs.clipElapsedMs, clipMs: game.settings.clipSec * 1000,
     pattern: r ? patternName(r.patternId) : '', round: game.rounds.length,
     revealed: revealed && cur ? { title: songLabel(cur), artist: cur.artist, art: cur.artUrl } : null,
     ...songExtras(game, cs, cur, hintLevel),
-    phoneUrl: showQr && cardSet ? phoneUrl(setPhoneDef(cardSet)) : undefined,
+    phoneUrl: showQr && cardSet ? cachedPhoneUrl(cardSet) : undefined,
     showQr, winners: r?.winners.length ?? 0,
     ended: game.status === 'finished', totalWinners: game.rounds.reduce((n, x) => n + x.winners.length, 0),
     live: useGame.getState().live.code ? { code: useGame.getState().live.code!, joinUrl: useGame.getState().live.joinUrl!, site: useGame.getState().live.typed ? useGame.getState().live.site : '' } : undefined,
@@ -364,6 +414,17 @@ function broadcast() {
 }
 
 export function rebroadcast() { broadcast(); }
+
+/** The phone-card link only changes with the cards (or theme): build it once, not on every clock tick. */
+const phoneUrls = new WeakMap<CardSet, { theme: string; url: string }>();
+function cachedPhoneUrl(set: CardSet): string {
+  const theme = savedThemeId();
+  const hit = phoneUrls.get(set);
+  if (hit && hit.theme === theme) return hit.url;
+  const url = phoneUrl(setPhoneDef(set));
+  phoneUrls.set(set, { theme, url });
+  return url;
+}
 
 /** What the players' screen shows about the current song: the host's choice, and hints so far. */
 export function songExtras(game: Game, cs: ControllerState, cur: Song | undefined, hintLevel: number): Pick<AudienceMessage, 'shown' | 'hints'> {

@@ -14,3 +14,12 @@ test('phones join, leave and claim only through the checking functions (one phon
     expect(SETUP_SQL).toContain(`grant execute on function ${fn} to anon, authenticated`);
   }
 });
+
+test('limits keep the free project from being filled (sizes, games per host, players, old games)', () => {
+  expect(SETUP_SQL).toMatch(/check \(pg_column_size\(def\) <= 400000\)/);
+  expect(SETUP_SQL).toMatch(/check \(char_length\(title\) <= 200\)/);
+  expect(SETUP_SQL).toMatch(/delete from live_games where created_at < now\(\) - interval '2 days'/);
+  expect(SETUP_SQL).toMatch(/raise exception 'too_many_games'/);
+  expect(SETUP_SQL).toMatch(/>= 300 then return 'full'/);
+  expect(SETUP_SQL).toMatch(/>= 8 then return 'too_many_cards'/);
+});

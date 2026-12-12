@@ -11,7 +11,7 @@ export function ClaimPanel({ initial, onClose }: { initial: number | null; onClo
           <button type="button" className="btn" onClick={onClose}>Close</button>
         </div>
         {game && cardSet
-          ? <ClaimChecker game={game} cardSet={cardSet} initial={initial} onGameChange={(g) => useGame.setState({ game: g })} />
+          ? <ClaimChecker game={game} cardSet={cardSet} initial={initial} onRecord={(w) => useGame.getState().recordWinner(w)} />
           : <p className="text-deck-b">This game’s card set is missing.</p>}
       </div>
     </div>

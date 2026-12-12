@@ -14,6 +14,8 @@ export interface LiveBackend {
   watch(code: string, on: { players(cards: number[]): void; claim(c: LiveClaim): void }): () => void;
   // players
   getGame(code: string): Promise<LiveGame | null>;
+  /** Just whether the game is open and where it moved to — what phones check every few seconds (tiny). */
+  gameStatus(code: string): Promise<{ status: LiveGame['status']; next?: string } | null>;
   takenNumbers(code: string): Promise<number[]>;
   /** Hold a card on this phone. One phone per card number; the same phone may rejoin. */
   join(code: string, cardNumber: number, name: string, device: string): Promise<void>;
@@ -31,6 +33,8 @@ export const LIVE_REFUSALS: Record<string, (n: number) => string> = {
   closed: () => 'This game has ended.',
   not_printed: (n) => `Card ${pad(n)} isn’t in this game.`,
   not_joined: (n) => `Card ${pad(n)} isn’t on this phone any more — remove it and add it again.`,
+  full: () => 'This game is full — play along on a paper card, or ask the host.',
+  too_many_cards: () => 'That’s the most cards one phone can hold in this game.',
 };
 
 /** A random id for this phone, kept in the browser, so a player can come back to their cards. */

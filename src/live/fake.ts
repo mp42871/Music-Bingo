@@ -26,6 +26,7 @@ export function createFakeBackend(): LiveBackend & { claims: LiveClaim[]; player
       return () => watchers.delete(w);
     },
     async getGame(code) { const g = games.get(code); return g ? { code, ...g } : null; },
+    async gameStatus(code) { const g = games.get(code); return g ? { status: g.status, ...(g.def.next ? { next: g.def.next } : {}) } : null; },
     async takenNumbers(code) { return players.filter((p) => p.code === code).map((p) => p.cardNumber); },
     async join(code, cardNumber, name, device) {
       const g = games.get(code);

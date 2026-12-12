@@ -1,7 +1,7 @@
 export const SCOPES = [
   'streaming', 'user-read-email', 'user-read-private', 'user-read-playback-state',
   'user-modify-playback-state', 'playlist-read-private', 'playlist-read-collaborative',
-  'playlist-modify-private', 'playlist-modify-public',
+  'playlist-modify-private',
 ].join(' ');
 
 export function redirectUri(): string {

@@ -228,3 +228,14 @@ test('when the host ends the game, the phone says so and offers to scan or type 
   await userEvent.click(screen.getByRole('button', { name: 'Join' }));
   expect(await screen.findByText('Another Bingo')).toBeInTheDocument();
 });
+
+test('phones only ask for the game’s status every few seconds, not the whole game', async () => {
+  (await import('./Join')).setJoinPollMs(30);
+  const whole = vi.spyOn(fake, 'getGame');
+  const status = vi.spyOn(fake, 'gameStatus');
+  open(`/join/${code}`);
+  await screen.findByRole('button', { name: 'Give me a random card' });
+  const loads = whole.mock.calls.length;
+  await waitFor(() => expect(status.mock.calls.length).toBeGreaterThan(3));
+  expect(whole.mock.calls.length).toBe(loads);
+});

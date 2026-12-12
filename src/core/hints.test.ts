@@ -18,3 +18,10 @@ test('automatic hints add up as the clip plays, never fewer than the host gave',
   expect(hintCount(3, 10, 5_000, 4)).toBe(3);
   expect(hintCount(0, 5, 60_000, 4)).toBe(4);
 });
+
+test('no year hint when the year probably comes from a greatest-hits album or a remaster', () => {
+  const base = { title: 'Dancing Queen', artist: 'ABBA', year: 2008 };
+  expect(songHints(song(1, { ...base, album: 'ABBA Gold: Greatest Hits' }))[0]).toBe('Artist starts with “A”');
+  expect(songHints(song(2, { ...base, album: 'Arrival (Deluxe Edition)' }))[0]).toBe('Artist starts with “A”');
+  expect(songHints(song(3, { ...base, year: 1976, album: 'Arrival' }))[0]).toBe('Released in 1976');
+});

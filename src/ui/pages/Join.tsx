@@ -79,17 +79,18 @@ export default function Join() {
   useEffect(() => {
     if (!code || !backend || !game) return;
     const t = setInterval(async () => {
-      const g = await backend.getGame(code).catch(() => undefined);
-      if (g === undefined) return; // offline for a moment: try again next time
+      // Only the status (a few bytes), not the whole game: dozens of phones check this every few seconds.
+      const st = await backend.gameStatus(code).catch(() => undefined);
+      if (st === undefined) return; // offline for a moment: try again next time
       setOffline(false);
-      if (g) write(`mb.join.game.${code}`, g);
-      const next = g?.def.next;
-      if (next && next !== code) {
+      if (st?.next && st.next !== code) {
         const saved = read<Saved>(`mb.join.${code}`);
-        write(CARRY, { to: next, name: saved?.name ?? '', numbers: (saved?.cards ?? []).map((c) => c.number), set: g!.def.set });
-        nav(`/join/${next}${p ? `?p=${p}` : ''}`, { replace: true });
-      } else if (g && g.status !== game.status) {
-        if (g.status !== 'open') { navigator.vibrate?.([200, 100, 200]); document.title = 'Game over — Music Bingo'; }
+        write(CARRY, { to: st.next, name: saved?.name ?? '', numbers: (saved?.cards ?? []).map((c) => c.number), set: game.def.set });
+        nav(`/join/${st.next}${p ? `?p=${p}` : ''}`, { replace: true });
+      } else if (st && st.status !== game.status) {
+        if (st.status !== 'open') { navigator.vibrate?.([200, 100, 200]); document.title = 'Game over — Music Bingo'; }
+        const g = { ...game, status: st.status };
+        write(`mb.join.game.${code}`, g);
         setGame(g);
       }
     }, pollMs);

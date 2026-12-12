@@ -1,16 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { checkClaim, missingCount } from '../../core/claim';
 import { DEFAULT_STYLE } from '../../core/style';
 import type { CardSet, Game } from '../../core/types';
-import { saveGame } from '../../db/repo';
+import { getGame, saveGame } from '../../db/repo';
+import { withWinner } from '../../core/winners';
+import { announceGameChange } from '../../game/store';
 import { CardGrid, cardNo } from './CardGrid';
+import { QrScanner } from './QrScanner';
 
-declare global {
-  interface Window { BarcodeDetector?: new (o: { formats: string[] }) => { detect(src: CanvasImageSource): Promise<{ rawValue: string }[]> } }
-}
-
-export function ClaimChecker({ game, cardSet, initial, onGameChange }: {
+export function ClaimChecker({ game, cardSet, initial, onGameChange, onRecord }: {
   game: Game; cardSet: CardSet; initial?: number | null; onGameChange?: (g: Game) => void;
+  /** On the DJ console the game's own store records winners; elsewhere (the Check page) this saves safely. */
+  onRecord?: (w: Game['rounds'][number]['winners'][number]) => Promise<void>;
 }) {
   const [text, setText] = useState(initial ? String(initial) : '');
   const [num, setNum] = useState<number | null>(initial ?? null);
@@ -32,32 +33,22 @@ export function ClaimChecker({ game, cardSet, initial, onGameChange }: {
   const record = async () => {
     if (!res || !round) return;
     const w = { cardNumber: num!, ...(name ? { name } : {}), ...(prize ? { prize } : {}), atCall: res.result.firstValidAtCall ?? game.calls.length };
-    const rounds = game.rounds.map((r, i) => (i === game.rounds.length - 1 ? { ...r, winners: [...r.winners.filter((x) => x.cardNumber !== num), w] } : r));
-    const next = { ...game, rounds };
-    await saveGame(next);
-    onGameChange?.(next);
+    if (onRecord) await onRecord(w);
+    else {
+      // Another tab may be running this game on the DJ console: start from the latest saved copy, then tell it.
+      const next = withWinner((await getGame(game.id)) ?? game, w);
+      await saveGame(next);
+      announceGameChange(game.id);
+      onGameChange?.(next);
+    }
     setSaved(true);
   };
 
-  const scan = async () => {
-    if (!window.BarcodeDetector) return;
-    setScanning(true);
-    let stream: MediaStream | null = null;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-      const video = document.createElement('video');
-      video.srcObject = stream;
-      await video.play();
-      const det = new window.BarcodeDetector({ formats: ['qr_code'] });
-      for (let i = 0; i < 100; i++) {
-        const codes = await det.detect(video);
-        if (codes[0]) { setText(codes[0].rawValue); submit(codes[0].rawValue); break; }
-        await new Promise((r) => setTimeout(r, 150));
-      }
-    } catch { /* camera unavailable */ }
-    stream?.getTracks().forEach((t) => t.stop());
-    setScanning(false);
-  };
+  /** A printed card's small QR code holds its number. */
+  const onScan = useCallback((t: string) => {
+    setScanning(false); setText(t);
+    const n = parseInt(t.replace(/\D/g, ''), 10); setNum(Number.isNaN(n) ? null : n); setSaved(false);
+  }, []);
 
   const uncalled = res ? res.card.cells.map((c, i) => !res.result.marked[i] && c.kind !== 'free') : undefined;
 
@@ -70,7 +61,7 @@ export function ClaimChecker({ game, cardSet, initial, onGameChange }: {
             className="w-40 font-display text-3xl tracking-widest" placeholder="0042" />
         </label>
         <button className="btn btn-a h-12">Check</button>
-        {window.BarcodeDetector && <button type="button" className="btn h-12" onClick={scan} disabled={scanning}>{scanning ? 'Scanning…' : 'Scan card QR'}</button>}
+        <button type="button" className="btn h-12" onClick={() => setScanning(true)}>📷 Scan card QR</button>
       </form>
 
       {num !== null && !res && <p className="text-deck-b">No card {cardNo(num)} in this game’s card set.</p>}
@@ -102,6 +93,7 @@ export function ClaimChecker({ game, cardSet, initial, onGameChange }: {
           </div>
         </div>
       )}
+      {scanning && <QrScanner onResult={onScan} onClose={() => setScanning(false)} />}
     </div>
   );
 }

@@ -40,10 +40,16 @@ export async function getSetting<T>(key: string, fallback: T): Promise<T> {
 }
 export const setSetting = (key: string, value: unknown) => db.kv.put({ key, value });
 
+/** Settings that only make sense on this device (or are caches): never in a backup. */
+const LOCAL_ONLY = new Set(['liveLastCode', 'driveBackupPending', 'driveLastError', 'driveLastBackupAt']);
+const isCache = (key: string) => /^(clean-)?curated:/.test(key);
+export const backupKey = (key: string) => !LOCAL_ONLY.has(key) && !isCache(key);
+
 export async function exportBackup(): Promise<string> {
-  const [pools, cardSets, games, kv] = await Promise.all([
+  const [pools, cardSets, games, allKv] = await Promise.all([
     db.pools.toArray(), db.cardSets.toArray(), db.games.toArray(), db.kv.toArray(),
   ]);
+  const kv = allKv.filter((r) => backupKey(r.key));
   return JSON.stringify({ format: 'music-bingo-backup', version: 1, exportedAt: Date.now(), pools, cardSets, games, kv });
 }
 
@@ -60,6 +66,12 @@ export async function importBackup(json: string, mode: 'merge' | 'replace'): Pro
     await db.pools.bulkPut(d.pools ?? []);
     await db.cardSets.bulkPut(d.cardSets ?? []);
     await db.games.bulkPut(d.games ?? []);
-    await db.kv.bulkPut(d.kv ?? []);
+    // Merging keeps this device's own settings; it only adds ones it doesn't have yet.
+    const incoming = (d.kv ?? []).filter((r) => mode === 'replace' || backupKey(r.key));
+    if (mode === 'replace') await db.kv.bulkPut(incoming);
+    else {
+      const have = new Set((await db.kv.toArray()).map((r) => r.key));
+      await db.kv.bulkPut(incoming.filter((r) => !have.has(r.key)));
+    }
   });
 }

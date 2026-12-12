@@ -4,7 +4,8 @@ import { LIVE_REFUSALS, randomCode, type LiveBackend } from './types';
 
 const friendly = (e: { message?: string } | null, fallback: string) =>
   new Error(
-    /join_card|claim_card|leave_card|schema cache|column/.test(e?.message ?? '') ? 'Live play needs the newest setup script — copy it from Settings → Live play and run it again in Supabase → SQL Editor.'
+    /too_many_games/.test(e?.message ?? '') ? 'You’ve started a lot of live games in the last two days — they clear out after two days. Try again later.'
+      : /join_card|claim_card|leave_card|schema cache|column/.test(e?.message ?? '') ? 'Live play needs the newest setup script — copy it from Settings → Live play and run it again in Supabase → SQL Editor.'
       : e?.message?.includes('relation') ? 'Live play isn’t set up yet — run the setup script in Supabase (Settings → Live play).'
       : e?.message?.includes('permission denied') ? 'Supabase is blocking access — run the latest setup script again in Supabase → SQL Editor (Settings → Live play → Copy setup script).'
         : e?.message || fallback,
@@ -73,6 +74,13 @@ export function createSupabaseBackend(url: string, key: string): LiveBackend {
       const { data, error } = await sb.from('live_games').select('code,title,def,status').eq('code', code).maybeSingle();
       if (error) throw friendly(error, 'Couldn’t reach the game.');
       return data as never;
+    },
+    async gameStatus(code) {
+      const { data, error } = await sb.from('live_games').select('status,next:def->>next').eq('code', code).maybeSingle();
+      if (error) throw friendly(error, 'Couldn’t reach the game.');
+      if (!data) return null;
+      const r = data as { status: 'open' | 'closed'; next: string | null };
+      return { status: r.status, ...(r.next ? { next: r.next } : {}) };
     },
     async takenNumbers(code) {
       const { data } = await sb.from('live_players').select('card_number').eq('code', code);

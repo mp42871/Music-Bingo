@@ -46,3 +46,23 @@ test('restore merge keeps existing records', async () => {
 test('restore rejects a non-backup file', async () => {
   await expect(repo.importBackup('{"x":1}', 'merge')).rejects.toThrow();
 });
+
+test('backups leave out cached song lookups and this device’s own status', async () => {
+  await repo.setSetting('clip', { clipSec: 25 });
+  await repo.setSetting('curated:queen|we will rock you', { id: 'x' });
+  await repo.setSetting('clean-curated:abba|waterloo', null);
+  await repo.setSetting('liveLastCode', '4821');
+  const keys = JSON.parse(await repo.exportBackup()).kv.map((r: { key: string }) => r.key);
+  expect(keys).toContain('clip');
+  expect(keys.some((k: string) => /curated|liveLastCode/.test(k))).toBe(false);
+});
+
+test('merging a backup never overwrites this device’s settings, only adds missing ones', async () => {
+  await repo.setSetting('supabaseUrl', 'https://mine.supabase.co');
+  const backup = JSON.stringify({ format: 'music-bingo-backup', pools: [], cardSets: [], games: [], kv: [
+    { key: 'supabaseUrl', value: 'https://theirs.supabase.co' }, { key: 'clip', value: { clipSec: 40 } },
+  ] });
+  await repo.importBackup(backup, 'merge');
+  expect(await repo.getSetting('supabaseUrl', '')).toBe('https://mine.supabase.co');
+  expect(await repo.getSetting('clip', null)).toEqual({ clipSec: 40 });
+});

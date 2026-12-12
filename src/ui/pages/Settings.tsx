@@ -38,7 +38,7 @@ export default function Settings() {
     <main className="mx-auto max-w-4xl px-4 py-6">
       <PageHeader title="Settings" />
       {msg && <p role="status" className="mb-4 rounded-lg border border-ok/40 bg-ok/10 px-3 py-2 text-ok">{msg}</p>}
-      <div className="grid gap-5">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
         <ThemeSection />
         <Section
           title="Spotify"
@@ -51,16 +51,16 @@ export default function Settings() {
           )}
           {sp.error && <p className="mb-3 text-deck-b">{sp.error}</p>}
           {sp.connected && <ReconnectNote />}
-          <div className="grid gap-4">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
             <Field label="Spotify Client ID" hint="Your own app’s ID from developer.spotify.com/dashboard (needs Spotify Premium). This browser remembers it.">
-              <div className="flex gap-2">
-                <input id="client-id" aria-label="Spotify Client ID" value={clientId} onChange={(e) => setClientId(e.target.value)} className="flex-1 font-mono" />
+              <div className="flex flex-wrap gap-2">
+                <input id="client-id" aria-label="Spotify Client ID" value={clientId} onChange={(e) => setClientId(e.target.value)} className="w-0 min-w-[10rem] flex-1 font-mono" />
                 <button type="button" className="btn" onClick={async () => { await sp.setClientId(clientId); flash('Client ID saved.'); }}>Save Client ID</button>
               </div>
             </Field>
             <div>
               <span className="label">Redirect URI to add in your Spotify app</span>
-              <p className="mt-1 select-all rounded-lg border border-rail bg-night px-3 py-2 font-mono text-sm text-deck-a">{redirectUri()}</p>
+              <p className="mt-1 select-all break-all rounded-lg border border-rail bg-night px-3 py-2 font-mono text-sm text-deck-a">{redirectUri()}</p>
             </div>
             <div className="flex flex-wrap gap-2">
               {sp.connected

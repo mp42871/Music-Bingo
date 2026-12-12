@@ -16,14 +16,15 @@ export function Transport({ cs, onPrev, onReplay, onToggle, onNext, onBack, onFw
   onVolume(v: number): void; onMute(): void; onDuck(): void;
 }) {
   const playing = cs.phase === 'playing' || cs.phase === 'loading';
-  const big = 'grid size-12 place-items-center rounded-full border border-rail bg-booth-2 hover:border-deck-a';
+  // 44px buttons on phones (Apple's minimum tap size), 48px from tablets up; the row wraps on the smallest phones.
+  const big = 'grid size-11 shrink-0 place-items-center rounded-full border border-rail bg-booth-2 hover:border-deck-a sm:size-12';
   return (
     <div className="panel flex flex-wrap items-center justify-center gap-3 p-4 lg:justify-between">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
         <button type="button" className={big} onClick={onPrev} aria-label="Previous song" title="Previous (←)"><Icon d={P.prev} label="Previous" /></button>
         <button type="button" className={big} onClick={onBack} aria-label="Back 10 seconds" title="Back 10s"><Icon d={P.back} label="Back 10 seconds" /></button>
         <button type="button" onClick={onToggle} aria-label={playing ? 'Pause' : 'Play'} title="Play / pause (Space)"
-          className="grid size-16 place-items-center rounded-full bg-deck-b text-on-b shadow-[0_0_30px_-5px_var(--color-deck-b)] hover:brightness-110">
+          className="grid size-14 shrink-0 place-items-center rounded-full bg-deck-b sm:size-16 text-on-b shadow-[0_0_30px_-5px_var(--color-deck-b)] hover:brightness-110">
           <Icon d={playing ? P.pause : P.play} label={playing ? 'Pause' : 'Play'} />
         </button>
         <button type="button" className={big} onClick={onFwd} aria-label="Forward 10 seconds" title="Forward 10s"><Icon d={P.fwd} label="Forward 10 seconds" /></button>
@@ -33,7 +34,7 @@ export function Transport({ cs, onPrev, onReplay, onToggle, onNext, onBack, onFw
       <div className="flex items-center gap-2">
         <button type="button" className={`${big} ${cs.ducked ? 'border-peak text-peak' : ''}`} onClick={onDuck} aria-pressed={cs.ducked} aria-label="Talk over" title="Talk over — lowers music (T)"><Icon d={P.mic} label="Talk over" /></button>
         <button type="button" className={`${big} ${cs.muted ? 'border-deck-b text-deck-b' : ''}`} onClick={onMute} aria-pressed={cs.muted} aria-label={cs.muted ? 'Unmute' : 'Mute'} title="Mute (M)"><Icon d={cs.muted ? P.mute : P.vol} label="Mute" /></button>
-        <input type="range" aria-label="Volume" min={0} max={100} value={cs.muted ? 0 : cs.volume} onChange={(e) => onVolume(Number(e.target.value))} className="w-32" />
+        <input type="range" aria-label="Volume" min={0} max={100} value={cs.muted ? 0 : cs.volume} onChange={(e) => onVolume(Number(e.target.value))} className="w-28 sm:w-32" />
         <span className="w-8 text-right text-sm tabular-nums text-dim">{cs.muted ? 0 : cs.volume}</span>
       </div>
     </div>

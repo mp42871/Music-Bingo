@@ -126,6 +126,8 @@ export default function Console() {
   const inOrder = new Set(ctrl.fullOrder());
   const removed = game.pool.songs.filter((s) => !s.excluded && !inOrder.has(s.id)).map((s) => s.id);
   const recorded = round?.winners.map((w) => w.cardNumber) ?? [];
+  // Play-it-yourself: the song on deck is only counted once you press Played — still show it as this song's number.
+  const waitingToCount = !!cs.currentId && cs.phase === 'manual' && !game.calls.some((c) => c.songId === cs.currentId);
   const show = game.settings.screenShows ?? 'none';
   const hintsMax = cur ? songHints(cur).filter((h) => !(show !== 'none' && show !== 'title' && /^Artist/.test(h)) && !((show === 'title' || show === 'both') && /^Title/.test(h))).length : 0;
   const currentHints = songExtras(game, cs, cur, g.hintLevel).hints ?? [];
@@ -199,10 +201,16 @@ export default function Console() {
           <div className="panel flex flex-wrap items-center gap-3 px-4 py-3">
             <span className="font-display text-deck-a">Round {game.rounds.length || 1}</span>
             <span className="text-lg font-semibold">{round ? patternName(round.patternId) : 'Single line'}</span>
-            {recorded.length > 0 && <span className="chip text-peak">{recorded.length} winner{recorded.length > 1 ? 's' : ''} recorded</span>}
+            {round?.winners.map((w) => (
+              <span key={w.cardNumber} className="chip text-peak">
+                🏆 {cardNo(w.cardNumber)}{w.name ? ` ${w.name}` : ''}
+                <button type="button" className="ml-1 text-dim hover:text-deck-b" aria-label={`Remove winner ${cardNo(w.cardNumber)}`}
+                  onClick={() => { if (confirm(`Take ${cardNo(w.cardNumber)}${w.name ? ` (${w.name})` : ''} off this round’s winners?`)) void g.removeWinner(w.cardNumber); }}>✕</button>
+              </span>
+            ))}
             <button type="button" className="btn ml-auto" onClick={() => setRoundDlg(true)}>End round</button>
           </div>
-          <Deck cs={cs} song={cur} callNumber={game.calls.length} total={game.calls.length + upcoming.length} hidden={hidden}
+          <Deck cs={cs} song={cur} callNumber={game.calls.length + (waitingToCount ? 1 : 0)} total={game.calls.length + upcoming.length + (waitingToCount ? 1 : 0)} hidden={hidden}
             onReveal={() => g.setReveal(true)} onSeek={(ms) => ctrl.seekTo(ms)} clipMs={game.settings.clipSec * 1000}
             onPlayed={() => ctrl.markPlayed()} source={g.source} />
           <Transport cs={cs} onPrev={() => ctrl.previous()} onReplay={() => ctrl.replayLast()} onToggle={() => ctrl.togglePause()}

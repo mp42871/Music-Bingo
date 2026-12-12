@@ -447,3 +447,45 @@ test('from round 2 on, the plan is described in songs of that round', async () =
   await act(async () => { await useGame.getState().endRound([]); await useGame.getState().startRound('fourCorners'); });
   expect(await screen.findByText('Set: the first bingo should come on song 10 of this round (song 11 overall).')).toBeInTheDocument();
 });
+
+describe('recorded winners', () => {
+  test('a wrong winner can be taken off the round', async () => {
+    window.confirm = () => true;
+    await setup();
+    await act(async () => { await useGame.getState().recordWinner({ cardNumber: 4, name: 'Sam', atCall: 1 }); });
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove winner #0004' }));
+    await waitFor(async () => expect((await repo.getGame('g1'))!.rounds[0].winners).toEqual([]));
+  });
+
+  test('a winner recorded on the Check page in another tab shows up here and isn’t overwritten', async () => {
+    const { withWinner } = await import('../../core/winners');
+    const { announceGameChange } = await import('../../game/store');
+    await setup();
+    const saved = (await repo.getGame('g1'))!;
+    await repo.saveGame(withWinner(saved, { cardNumber: 9, name: 'Lee', atCall: 0 })); // the other tab
+    announceGameChange('g1');
+    expect(await screen.findByRole('button', { name: 'Remove winner #0009' })).toBeInTheDocument();
+    await userEvent.keyboard(' '); // play a song: the console saves its copy
+    await waitFor(async () => expect((await repo.getGame('g1'))!.calls).toHaveLength(1));
+    expect((await repo.getGame('g1'))!.rounds[0].winners.map((w) => w.cardNumber)).toEqual([9]);
+  });
+
+  test('recording a winner tells the players’ screen straight away', async () => {
+    await setup();
+    const ch = new BroadcastChannel('music-bingo-audience');
+    const got: { winners?: number }[] = [];
+    ch.onmessage = (e) => { if (e.data?.type === 'state') got.push(e.data); };
+    await act(async () => { await useGame.getState().recordWinner({ cardNumber: 4, atCall: 0 }); });
+    await waitFor(() => expect(got.some((m) => m.winners === 1)).toBe(true));
+    ch.close();
+  });
+});
+
+test('playing it yourself: the deck counts the song on deck before you press Played', async () => {
+  await setup();
+  port.play = vi.fn(async () => 'manual' as const) as never; // the controller uses this same port
+  await userEvent.keyboard(' ');
+  expect(await screen.findByRole('button', { name: 'Played' })).toBeInTheDocument();
+  expect(useGame.getState().game!.calls).toHaveLength(0); // not counted until Played
+  expect(screen.getByText(/Song 1 of \d+/)).toBeInTheDocument();
+});
