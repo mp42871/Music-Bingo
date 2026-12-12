@@ -1,8 +1,38 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { openChannel, type AudienceMessage } from '../../game/broadcast';
 import { QR } from '../components/QR';
 import { formatTime } from '../../core/io';
 import { MAX_PHONE_URL } from '../components/JoinQr';
+
+/** Width the players' screen is laid out at; it is then scaled to fill any window without scrolling. */
+const DESIGN_WIDTH = 1280;
+
+/** Lays its content out at a fixed width, then scales it to fit the window exactly (no scrollbars). */
+function FitToWindow({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const fit = () => {
+      const h = el.offsetHeight;
+      if (!h) return;
+      const margin = 0.96; // a little breathing room at the edges
+      setScale(Math.min((window.innerWidth * margin) / DESIGN_WIDTH, (window.innerHeight * margin) / h));
+    };
+    fit();
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit);
+    ro?.observe(el);
+    window.addEventListener('resize', fit);
+    return () => { ro?.disconnect(); window.removeEventListener('resize', fit); };
+  }, []);
+  return (
+    <div ref={box} data-testid="audience-fit" className="absolute left-1/2 top-1/2 flex flex-col items-center"
+      style={{ width: DESIGN_WIDTH, transform: `translate(-50%, -50%) scale(${scale})`, transformOrigin: 'center center' }}>
+      {children}
+    </div>
+  );
+}
 
 export default function Audience() {
   const [m, setM] = useState<AudienceMessage | null>(null);
@@ -29,8 +59,9 @@ export default function Audience() {
   const gapLeft = m?.phase === 'gap' ? Math.max(0, m.gapRemainingMs - since) : 0;
   const gap = m?.phase === 'gap' && m.gapRemainingMs > 0;
   return (
-    <main className="relative grid min-h-screen place-items-center overflow-hidden p-8 text-center">
+    <main className="fixed inset-0 overflow-hidden text-center">
       <div className="pointer-events-none absolute inset-0 opacity-60" style={{ background: 'radial-gradient(60% 50% at 50% 110%, rgb(255 62 165 / .35), transparent), radial-gradient(50% 40% at 50% -10%, rgb(45 226 255 / .25), transparent)' }} />
+      <FitToWindow>
       {!m ? (
         <div className="relative">
           <div className="font-display text-6xl"><span className="text-deck-a glow-a">Music</span> <span className="text-deck-b glow-b">Bingo</span></div>
@@ -93,12 +124,13 @@ export default function Audience() {
           )}
           {m.showQr && !m.live && m.phoneUrl && m.phoneUrl.length <= MAX_PHONE_URL && (
             <div className="flex flex-col items-center gap-3 rounded-2xl bg-white p-4 text-night">
-              <QR text={m.phoneUrl} size={1200} className="aspect-square h-auto w-[min(62vh,90vw)] [image-rendering:pixelated]" />
+              <QR text={m.phoneUrl} size={1200} className="aspect-square h-auto w-[620px] [image-rendering:pixelated]" />
               <div className="text-3xl font-bold">Scan to get your card</div>
             </div>
           )}
         </div>
       )}
+      </FitToWindow>
       <style>{'@keyframes eq { from { height: .6rem } to { height: 7rem } }'}</style>
     </main>
   );

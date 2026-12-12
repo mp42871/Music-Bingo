@@ -45,3 +45,14 @@ test('the players’ screen shows Game over when the host ends the game', async 
   expect(screen.queryByTestId('audience-countdown')).toBeNull();
   ch.close();
 });
+
+test('the players’ screen scales to fit the window instead of scrolling', async () => {
+  Object.defineProperty(window, 'innerWidth', { value: 640, configurable: true });
+  Object.defineProperty(window, 'innerHeight', { value: 360, configurable: true });
+  render(<Audience />);
+  const box = screen.getByTestId('audience-fit');
+  Object.defineProperty(box, 'offsetHeight', { value: 900, configurable: true });
+  await act(async () => { window.dispatchEvent(new Event('resize')); });
+  expect(box.style.transform).toMatch(/scale\(0\.38\d*\)/); // 360 × 0.96 / 900: limited by the height
+  expect(document.querySelector('main')!.className).toMatch(/overflow-hidden/);
+});
