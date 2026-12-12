@@ -42,7 +42,7 @@ test('without a Spotify Client ID, home points to setup', async () => {
   useSpotify.setState({ clientId: '', connected: false });
   render(<MemoryRouter><Home /></MemoryRouter>);
   expect(await screen.findByText(/connect your own Spotify/i)).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Set up Spotify' })).toHaveAttribute('href', '/settings');
+  expect(screen.getByRole('link', { name: 'Set up music' })).toHaveAttribute('href', '/settings');
 });
 
 test('aiming for the first bingo when starting a game hands the target to the DJ screen’s Game plan', async () => {

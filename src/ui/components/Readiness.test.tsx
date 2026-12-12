@@ -7,7 +7,7 @@ const songs = [song(1, { fileId: 'a' }), song(2, { fileId: 'b' }), song(3, { fil
 
 test('summarizes what plays automatically offline', () => {
   render(<Readiness songs={songs} fileIds={new Set(['a', 'b', 'c'])} online onSaveOrder={async () => ''} />);
-  expect(screen.getByText(/Offline ready: 3 songs play automatically, 2 will prompt you to play them in the Spotify app/)).toBeInTheDocument();
+  expect(screen.getByText(/Offline ready: 3 songs play automatically, 2 will prompt you to play them yourself/)).toBeInTheDocument();
 });
 
 test('save order calls back with uris in order and is disabled offline', async () => {

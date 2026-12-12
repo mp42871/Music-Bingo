@@ -1,4 +1,4 @@
-import { fileSong, matchFiles, parseFileName, pickSource, readiness, withLatestFiles } from './offline';
+import { fileSong, matchFiles, parseFileName, pickSource, readiness, songKind, withLatestFiles, youtubeId } from './offline';
 import { DEFAULT_CLIP } from './clip';
 import type { AudioFile } from './types';
 import { song } from '../test/fixtures';
@@ -69,4 +69,27 @@ test('withLatestFiles also brings in volume adjustments made after printing', ()
   const snap = [song(1), song(2, { volumeDb: 3 })];
   const live = [song(1, { volumeDb: -2 }), song(2)];
   expect(withLatestFiles(snap, live).map((s) => s.volumeDb)).toEqual([-2, undefined]);
+});
+
+test('songKind and pickSource for YouTube songs and songs you play yourself', () => {
+  const on = { online: true, spotifyReady: true };
+  const off = { online: false, spotifyReady: false };
+  const yt = song(1, { id: 'yt:abc', uri: 'youtube:abc' });
+  const ytFile = { ...yt, fileId: 'f1' };
+  const typed = song(2, { id: 'manual:x', uri: 'manual:x', durationMs: 0 });
+  expect(songKind(yt)).toBe('youtube');
+  expect(youtubeId(yt)).toBe('abc');
+  expect(youtubeId(song(3))).toBeNull();
+  expect(songKind(typed)).toBe('manual');
+  expect(songKind(song(3))).toBe('spotify');
+  expect(songKind(fileSong(af('x', 'T', 'A')))).toBe('file');
+  // YouTube doesn't need Spotify, only internet
+  expect(pickSource(yt, 'auto', { online: true, spotifyReady: false })).toBe('youtube');
+  expect(pickSource(yt, 'auto', off)).toBe('manual');
+  expect(pickSource(ytFile, 'auto', off)).toBe('file');
+  expect(pickSource(ytFile, 'files', on)).toBe('file');
+  expect(pickSource(yt, 'manual', on)).toBe('manual');
+  // typed-in songs never try Spotify
+  expect(pickSource(typed, 'auto', on)).toBe('manual');
+  expect(pickSource({ ...typed, fileId: 'f2' }, 'auto', on)).toBe('file');
 });

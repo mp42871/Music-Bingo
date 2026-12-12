@@ -70,8 +70,8 @@ export default function Home() {
       {reconnectSoon && <ReconnectNote />}
       {!connected && !hasClientId && (
         <div className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-deck-a/40 bg-deck-a/10 px-4 py-3">
-          <p className="flex-1">To play music, connect your own Spotify Premium account — it takes about 5 minutes the first time, then this browser remembers it.</p>
-          <Link to="/settings" className="btn btn-a">Set up Spotify</Link>
+          <p className="flex-1">To play music automatically, connect your own Spotify Premium account — it takes about 5 minutes the first time, then this browser remembers it. No Spotify? Use YouTube / YouTube Music, or play songs yourself from any app.</p>
+          <Link to="/settings" className="btn btn-a">Set up music</Link>
         </div>
       )}
       <section className="relative mb-8 overflow-hidden rounded-3xl border border-rail p-8 md:p-12">

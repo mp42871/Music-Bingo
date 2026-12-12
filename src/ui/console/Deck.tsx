@@ -34,11 +34,13 @@ export function Deck({ cs, song, callNumber, total, hidden, onReveal, onSeek, cl
               {cs.phase === 'playing' && <span className="size-2 animate-pulse rounded-full bg-deck-b" />}{status}
             </span>
             <span className="text-sm text-dim tabular-nums">Song {callNumber} of {total}</span>
-            {source && <span className="chip text-xs" title="Where this song is playing from">{source === 'spotify' ? 'Spotify' : source === 'file' ? 'Music file' : 'Manual'}</span>}
+            {source && <span className="chip text-xs" title="Where this song is playing from">{source === 'spotify' ? 'Spotify' : source === 'file' ? 'Music file' : source === 'youtube' ? 'YouTube' : 'Manual'}</span>}
           </div>
           {manual && song ? (
             <div className="mt-3 rounded-2xl border-2 border-peak bg-peak/10 p-4">
-              <div className="text-sm font-semibold text-peak">{song.id.startsWith('file:') ? 'This song’s music file is missing — play it from another source' : 'Play now in Spotify'}</div>
+              <div className="text-sm font-semibold text-peak">{song.id.startsWith('file:') ? 'This song’s music file is missing — play it from another source'
+                : song.uri.startsWith('youtube:') ? 'Play it now on YouTube (or any music app)'
+                  : song.uri.startsWith('spotify:') ? 'Play now in Spotify' : 'Play it now in your music app'}</div>
               <div className="font-display text-3xl leading-tight">{songLabel(song)}</div>
               <div className="text-lg text-dim">{song.artist}</div>
               <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -73,7 +75,7 @@ export function Deck({ cs, song, callNumber, total, hidden, onReveal, onSeek, cl
             <div className="h-2 overflow-hidden rounded-full bg-rail" aria-label="Clip progress">
               <div className="h-full rounded-full bg-gradient-to-r from-deck-a to-deck-b" style={{ width: `${clipPct}%` }} />
             </div>
-            {song && (
+            {song && song.durationMs > 0 && (
               <div className="flex items-center gap-2 text-xs text-dim tabular-nums">
                 <span>{formatTime(cs.positionMs)}</span>
                 <input type="range" aria-label="Song position" min={0} max={Math.max(1000, song.durationMs)} step={1000} value={Math.min(cs.positionMs, song.durationMs)}

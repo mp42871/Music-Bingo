@@ -147,7 +147,9 @@ export class SpotifyApi {
     }
   }
 
-  async createPlaylist(name: string, uris: string[], isPublic = false): Promise<string> {
+  async createPlaylist(name: string, allUris: string[], isPublic = false): Promise<string> {
+    // Music files, YouTube songs and songs you play yourself can't go in a Spotify playlist.
+    const uris = allUris.filter((u) => u.startsWith('spotify:track:'));
     const p = await this.req<{ id: string; external_urls?: { spotify?: string } }>('/me/playlists', {
       method: 'POST', body: JSON.stringify({ name, public: isPublic, description: 'Made with Music Bingo' }),
     });

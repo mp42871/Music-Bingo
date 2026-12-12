@@ -99,3 +99,61 @@ test('music files play with their measured levelling gain', async () => {
   await h.port.play('spotify:track:s1', 0);
   expect(h.file.setTrimDb).toHaveBeenCalledWith(4);
 });
+
+function ytSetup(opts: { online?: boolean; loadFails?: Error; noPlayer?: boolean; withFile?: boolean } = {}) {
+  const spotify = { play: vi.fn(async () => {}), pause: vi.fn(async () => {}), resume: vi.fn(async () => {}), seek: vi.fn(async () => {}), setVolume: vi.fn(async () => {}) } satisfies PlaybackPort;
+  const file = { load: vi.fn(async () => {}), pause: vi.fn(async () => {}), resume: vi.fn(async () => {}), seek: vi.fn(async () => {}), setVolume: vi.fn(async () => {}), stop: vi.fn() } satisfies FilePlayer;
+  const youtube = { load: vi.fn(async () => { if (opts.loadFails) throw opts.loadFails; }), pause: vi.fn(async () => {}), resume: vi.fn(async () => {}), seek: vi.fn(async () => {}), setVolume: vi.fn(async () => {}), stop: vi.fn() };
+  const songs: Song[] = [
+    song(1, { id: 'yt:vid1', uri: 'youtube:vid1', ...(opts.withFile ? { fileId: 'f1' } : {}) }),
+    song(2),
+    song(3, { id: 'manual:abc', uri: 'manual:abc', durationMs: 0 }),
+  ];
+  const sources: string[] = [];
+  const notices: string[] = [];
+  const port = createHybridPort({
+    spotify, file, ...(opts.noPlayer ? {} : { youtube }), getSong: (uri) => songs.find((s) => s.uri === uri),
+    getBlob: async (id) => new Blob([id]), policy: () => 'auto', online: () => opts.online ?? true, spotifyReady: () => false, clipMs: () => 30_000,
+    onSource: (s) => sources.push(s), onNotice: (m) => notices.push(m), onNetworkFailure: () => notices.push('NET'),
+  });
+  return { port, spotify, file, youtube, sources, notices };
+}
+
+test('YouTube songs play in the YouTube player (no Spotify needed) and controls go to it', async () => {
+  const h = ytSetup();
+  await h.port.setVolume(60);
+  expect(await h.port.play('youtube:vid1', 30_000)).toBeUndefined();
+  expect(h.youtube.setVolume).toHaveBeenCalledWith(60);
+  expect(h.youtube.load).toHaveBeenCalledWith('vid1', 30_000);
+  expect(h.spotify.play).not.toHaveBeenCalled();
+  expect(h.sources).toEqual(['youtube']);
+  await h.port.pause(); await h.port.resume(); await h.port.seek(5000);
+  expect(h.youtube.pause).toHaveBeenCalled();
+  expect(h.youtube.resume).toHaveBeenCalled();
+  expect(h.youtube.seek).toHaveBeenCalledWith(5000);
+  // the next song is typed in by hand: the YouTube player stops and the host plays it
+  expect(await h.port.play('manual:abc', 0)).toBe('manual');
+  expect(h.youtube.stop).toHaveBeenCalled();
+  expect(h.sources.at(-1)).toBe('manual');
+});
+
+test('a YouTube video that won’t play falls back to its music file, or asks the host to play it', async () => {
+  const blocked = new Error('This video can’t be played on other websites');
+  const withFile = ytSetup({ loadFails: blocked, withFile: true });
+  expect(await withFile.port.play('youtube:vid1', 0)).toBeUndefined();
+  expect(withFile.file.load).toHaveBeenCalled();
+  expect(withFile.sources.at(-1)).toBe('file');
+
+  const noFile = ytSetup({ loadFails: blocked });
+  expect(await noFile.port.play('youtube:vid1', 0)).toBe('manual');
+  expect(noFile.notices.join(' ')).toMatch(/other websites.*Song 1.*Played/);
+});
+
+test('YouTube songs become play-it-yourself offline, or where there is no YouTube player (previews)', async () => {
+  const off = ytSetup({ online: false });
+  expect(await off.port.play('youtube:vid1', 0)).toBe('manual');
+  expect(off.youtube.load).not.toHaveBeenCalled();
+  const none = ytSetup({ noPlayer: true });
+  expect(await none.port.play('youtube:vid1', 0)).toBe('manual');
+  expect(none.notices.join(' ')).toMatch(/YouTube/);
+});

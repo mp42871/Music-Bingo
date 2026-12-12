@@ -10,6 +10,7 @@ import { PreviewButton } from './PreviewButton';
 import type { Song } from '../../core/types';
 import { buildSearchQuery, type SearchFilters } from '../../spotify/query';
 import { NumberInput } from './NumberInput';
+import { OtherSources } from './OtherSources';
 
 export function SearchPanel({ inPool, onAdd, onAddMany, onPreset }: {
   inPool: Set<string>;
@@ -132,6 +133,7 @@ export function SearchPanel({ inPool, onAdd, onAddMany, onPreset }: {
           )}
         </div>
       )}
+      <OtherSources inPool={inPool} onAdd={onAdd} />
     </div>
   );
 }

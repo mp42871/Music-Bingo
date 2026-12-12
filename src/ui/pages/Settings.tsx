@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { YouTubeSection } from '../components/YouTubeSection';
 import { ExtrasSection } from '../components/ExtrasSection';
 import { Switch } from '../components/Switch';
 import { useClean } from '../../app/cleanStore';
@@ -84,10 +85,12 @@ export default function Settings() {
           </div>
         </Section>
 
+        <YouTubeSection />
+
         <Section title="Clean songs only" aside={<Switch on={cleanOn} onChange={(v) => { void setClean(v); setCleanMsg(v ? 'Clean songs only is ON — explicit songs will be skipped.' : 'Clean songs only is OFF.'); }} label="Clean songs only" />}>
           <p className="text-sm"><strong>Skip songs with explicit lyrics</strong> — good for work events and family parties.</p>
           {cleanMsg && <p role="status" className={`mt-2 rounded-lg border px-3 py-2 text-sm ${cleanOn ? 'border-ok/40 bg-ok/10 text-ok' : 'border-rail text-dim'}`}>{cleanMsg}</p>}
-          <p className="mt-2 text-sm text-dim">When it’s on: searches, instant playlists and quick games skip songs Spotify marks explicit (and pick the clean version of hand-picked songs). Explicit songs already in a playlist are marked <strong className="text-deck-b">E</strong> and left out of new cards — tick “Use” on one in the playlist to keep it anyway. Cards you already made and games already started don’t change.</p>
+          <p className="mt-2 text-sm text-dim">When it’s on: searches, instant playlists and quick games skip songs Spotify marks explicit (and pick the clean version of hand-picked songs). Explicit songs already in a playlist are marked <strong className="text-deck-b">E</strong> and left out of new cards — tick “Use” on one in the playlist to keep it anyway. Cards you already made and games already started don’t change. YouTube songs and songs you add yourself can’t be checked — look over those by hand.</p>
         </Section>
 
         <ExtrasSection />

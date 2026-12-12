@@ -32,7 +32,7 @@ export default defineConfig({
         navigateFallback: 'index.html',
         runtimeCaching: [
           {
-            urlPattern: /^https:\/\/(i\.scdn\.co|image-cdn-[a-z0-9-]+\.spotifycdn\.com|mosaic\.scdn\.co)\//,
+            urlPattern: /^https:\/\/(i\.scdn\.co|i\.ytimg\.com|image-cdn-[a-z0-9-]+\.spotifycdn\.com|mosaic\.scdn\.co)\//,
             handler: 'CacheFirst',
             options: { cacheName: 'album-art', expiration: { maxEntries: 3000 }, cacheableResponse: { statuses: [0, 200] } },
           },

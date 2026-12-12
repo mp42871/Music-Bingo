@@ -1,7 +1,17 @@
 import { normalizeTitle } from './io';
 import type { AudioFile, ClipSettings, Song } from './types';
 
-export type Source = 'spotify' | 'file' | 'manual';
+export type Source = 'spotify' | 'file' | 'youtube' | 'manual';
+
+/** Where a song comes from: Spotify, a music file, a YouTube video, or "play it yourself" (any app, a CD…). */
+export type SongKind = 'spotify' | 'file' | 'youtube' | 'manual';
+export function songKind(s: Song): SongKind {
+  if (s.id.startsWith('file:')) return 'file';
+  if (s.uri.startsWith('youtube:')) return 'youtube';
+  if (s.uri.startsWith('spotify:')) return 'spotify';
+  return 'manual';
+}
+export const youtubeId = (s: Song) => (s.uri.startsWith('youtube:') ? s.uri.slice(8) : null);
 
 export function parseFileName(name: string): { title: string; artist: string } {
   const base = name.replace(/\.[a-z0-9]{2,5}$/i, '').replace(/_/g, ' ').trim();
@@ -37,6 +47,12 @@ export const isFileOnly = (s: Song) => s.id.startsWith('file:');
 
 export function pickSource(song: Song, policy: ClipSettings['source'], ctx: { online: boolean; spotifyReady: boolean }): Source {
   if (policy === 'manual') return 'manual';
+  const kind = songKind(song);
+  if (kind === 'youtube') {
+    if (policy === 'files' && song.fileId) return 'file';
+    return ctx.online ? 'youtube' : song.fileId ? 'file' : 'manual';
+  }
+  if (kind === 'manual') return song.fileId ? 'file' : 'manual';
   const spotifyOk = !isFileOnly(song) && ctx.online && ctx.spotifyReady;
   if (isFileOnly(song)) return song.fileId ? 'file' : 'manual';
   if (policy === 'files') return song.fileId ? 'file' : spotifyOk ? 'spotify' : 'manual';

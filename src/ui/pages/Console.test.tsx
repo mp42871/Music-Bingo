@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import Console from './Console';
 import { db } from '../../db/db';
 import * as repo from '../../db/repo';
-import { useGame } from '../../game/store';
+import { hybridPort, useGame } from '../../game/store';
 import { generateCardSet } from '../../core/cards';
 import { DEFAULT_CLIP } from '../../core/clip';
 import type { Game } from '../../core/types';
@@ -596,3 +596,34 @@ test('with Info on phones on, the DJ screen sends hints to phones in live play (
   useExtras.setState({ extras: NO_EXTRAS });
   setLiveBackend(undefined);
 }, 15_000);
+
+test('the YouTube player panel shows only while a YouTube song plays', async () => {
+  await setup();
+  const panel = screen.getByTestId('youtube-panel');
+  expect(panel).toHaveClass('hidden');
+  expect(panel.querySelector('#yt-player-host')).not.toBeNull();
+  act(() => useGame.setState({ source: 'youtube' }));
+  expect(panel).not.toHaveClass('hidden');
+  expect(within(panel).getByText(/Playing from YouTube/)).toBeInTheDocument();
+  act(() => useGame.setState({ source: 'spotify' }));
+  expect(panel).toHaveClass('hidden');
+});
+
+test('a game with no Spotify songs doesn’t ask for a Spotify device', async () => {
+  const { useSpotify } = await import('../../app/spotifyStore');
+  useSpotify.setState({ connected: false });
+  const show = async () => {
+    useGame.setState({ makePort: hybridPort });
+    render(<MemoryRouter initialEntries={['/console/g1']}><Routes><Route path="/console/:gameId" element={<Console />} /></Routes></MemoryRouter>);
+    await screen.findByText('Friday');
+  };
+  await setup();
+  cleanup();
+  await show();
+  expect(screen.getByText(/Spotify not connected/)).toBeInTheDocument();
+  cleanup();
+  const g = (await repo.getGame('g1'))!;
+  await repo.saveGame({ ...g, pool: { ...g.pool, songs: g.pool.songs.map((s) => ({ ...s, uri: `youtube:${s.id}` })) } });
+  await show();
+  expect(screen.queryByText(/Spotify not connected/)).not.toBeInTheDocument();
+});

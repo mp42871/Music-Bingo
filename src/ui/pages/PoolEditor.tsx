@@ -139,7 +139,10 @@ export default function PoolEditor() {
                 ['Spreadsheet (.csv)', () => download(`${pool.name}.csv`, exportPoolCsv(pool), 'text/csv')],
                 ['Save to Spotify', async () => {
                   if (!navigator.onLine) return flash('You’re offline — saving to Spotify needs internet.');
-                  try { await api.createPlaylist(pool.name, pool.songs.filter((s) => !s.excluded).map((s) => s.uri)); flash('Saved to your Spotify as a private playlist.'); }
+                  const uris = pool.songs.filter((s) => !s.excluded).map((s) => s.uri);
+                  const other = uris.filter((u) => !u.startsWith('spotify:track:')).length;
+                  if (other === uris.length) return flash('None of these songs are from Spotify, so there’s nothing to save there.');
+                  try { await api.createPlaylist(pool.name, uris); flash(`Saved to your Spotify as a private playlist.${other ? ` ${other} song${other === 1 ? '' : 's'} not from Spotify ${other === 1 ? 'was' : 'were'} left out.` : ''}`); }
                   catch (e) { flash(e instanceof Error ? e.message : String(e)); }
                 }],
                 ['Print song list', () => printSongList(pool)],
@@ -252,7 +255,8 @@ export default function PoolEditor() {
             update((p) => ({ ...p, songs: p.songs.map((s) => {
               if (!(s.id in links)) return s;
               const f = links[s.id];
-              if (f) return { ...s, fileId: f };
+              // Songs typed in by hand have no length; the music file knows it (start points and clips need it).
+              if (f) return { ...s, fileId: f, ...(!s.durationMs ? { durationMs: linking.find((a) => a.id === f)?.durationMs ?? 0 } : {}) };
               const { fileId: _x, ...rest } = s; void _x; return rest;
             }) }));
             const n = Object.values(links).filter(Boolean).length;

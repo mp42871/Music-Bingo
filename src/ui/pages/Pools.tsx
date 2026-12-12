@@ -7,6 +7,7 @@ import { deletePool, listPools, savePool } from '../../db/repo';
 import { PageHeader } from '../components/Field';
 import { SpotifyPicker } from '../components/SpotifyPicker';
 import { InstantPlaylist } from '../components/InstantPlaylist';
+import { YouTubeImport } from '../components/YouTubeImport';
 import { useOnline } from '../../app/online';
 
 export default function Pools() {
@@ -14,6 +15,7 @@ export default function Pools() {
   const [err, setErr] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [instant, setInstant] = useState(false);
+  const [youtube, setYouTube] = useState(false);
   const online = useOnline();
   const nav = useNavigate();
   const refresh = () => listPools().then(setPools);
@@ -40,14 +42,16 @@ export default function Pools() {
         </label>
         <button type="button" className="btn" onClick={() => create()}>Start empty</button>
         <button type="button" className="btn" disabled={!online} title={online ? 'Build a playlist from quick categories' : 'Needs internet'} onClick={() => setInstant(true)}>Instant playlist</button>
+        <button type="button" className="btn" disabled={!online} title={online ? undefined : 'Needs internet'} onClick={() => setYouTube(true)}>Import from YouTube</button>
         <button type="button" className="btn btn-a" disabled={!online} title={online ? undefined : 'Needs internet'} onClick={() => setPicking(true)}>Import from Spotify</button>
       </PageHeader>
-      {!online && <p className="mb-4 text-sm text-peak">You’re offline — importing from Spotify needs internet. Your saved playlists still work.</p>}
+      {!online && <p className="mb-4 text-sm text-peak">You’re offline — importing from Spotify or YouTube needs internet. Your saved playlists still work.</p>}
       {err && <p role="alert" className="mb-4 text-deck-b">{err}</p>}
       {pools && pools.length === 0 && (
         <div className="panel p-10 text-center">
           <p className="mb-2 text-lg">A playlist is the pool of songs your cards are made from.</p>
           <p className="mb-5 text-dim">Make playlists in the Spotify app, then bring them in here. Pick several to turn each one into a card column.</p>
+          <p className="mb-5 text-sm text-dim">No Spotify? Import a YouTube or YouTube Music playlist, or choose <strong>Start empty</strong> → Import songs → Paste a list to type songs you’ll play yourself from any app.</p>
           <div className="flex flex-wrap justify-center gap-2">
             <button type="button" className="btn btn-a" disabled={!online} onClick={() => setPicking(true)}>Import from Spotify</button>
             <button type="button" className="btn" disabled={!online} onClick={() => setInstant(true)}>Instant playlist from categories</button>
@@ -78,6 +82,10 @@ export default function Pools() {
       {instant && (
         <InstantPlaylist onClose={() => setInstant(false)}
           onDone={async (p) => { await savePool(p); setInstant(false); nav(`/pools/${p.id}`); }} />
+      )}
+      {youtube && (
+        <YouTubeImport onClose={() => setYouTube(false)}
+          onDone={async (p) => { await savePool(p); setYouTube(false); nav(`/pools/${p.id}`); }} />
       )}
       {picking && (
         <SpotifyPicker onClose={() => setPicking(false)}

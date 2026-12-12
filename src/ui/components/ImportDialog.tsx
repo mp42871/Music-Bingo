@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react';
+import { useYouTubeKey } from '../../app/youtubeKey';
+import { youtubePlaylist } from '../../youtube/api';
+import { manualSong } from '../../core/manualSongs';
 import { useClean } from '../../app/cleanStore';
 import { useOnline } from '../../app/online';
 import { useSpotify } from '../../app/spotifyStore';
@@ -8,7 +11,7 @@ import { listPools } from '../../db/repo';
 import { matchLines, type MatchResult } from '../../spotify/match';
 
 type Mode = 'skip' | 'keepBoth' | 'replace';
-type Tab = 'file' | 'text' | 'spotify' | 'pool';
+type Tab = 'file' | 'text' | 'spotify' | 'youtube' | 'pool';
 
 const plural = (n: number) => `${n} song${n === 1 ? '' : 's'}`;
 
@@ -26,6 +29,8 @@ export function ImportDialog({ currentPoolId, onImport, onClose }: {
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [text, setText] = useState('');
   const [link, setLink] = useState('');
+  const [ytLink, setYtLink] = useState('');
+  const ytKey = useYouTubeKey((s) => s.key);
   const [err, setErr] = useState<string | null>(null);
   const [mine, setMine] = useState<{ id: string; name: string; count: number }[] | null>(null);
   const [pools, setPools] = useState<Pool[]>([]);
@@ -74,6 +79,7 @@ export function ImportDialog({ currentPoolId, onImport, onClose }: {
     { id: 'file', label: 'File' },
     { id: 'text', label: 'Paste a list' },
     { id: 'spotify', label: 'Spotify playlist' },
+    { id: 'youtube', label: 'YouTube / YouTube Music playlist' },
     { id: 'pool', label: 'Another playlist' },
   ];
 
@@ -104,7 +110,14 @@ export function ImportDialog({ currentPoolId, onImport, onClose }: {
               <span className="label">One song per line, like “Queen - Bohemian Rhapsody”.</span>
               <textarea aria-label="Song list" rows={8} value={text} onChange={(e) => setText(e.target.value)} />
             </label>
-            <button type="button" className="btn btn-a self-start" disabled={!text.trim() || !!progress} onClick={() => { reset(); void runMatch(parseSongLines(text)); }}>Find songs</button>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn btn-a" disabled={!text.trim() || !!progress} onClick={() => { reset(); void runMatch(parseSongLines(text)); }}>Find songs</button>
+              <button type="button" className="btn" disabled={!text.trim() || !!progress}
+                onClick={() => { reset(); const lines = parseSongLines(text); if (!lines.length) return setErr('No songs found in that text.'); setReady({ songs: lines.map(manualSong), source: 'your list (you’ll play them yourself)' }); }}>
+                Add without looking them up
+              </button>
+            </div>
+            <p className="text-xs text-dim"><strong>Find songs</strong> looks each one up on Spotify. <strong>Add without looking them up</strong> works with no music service: you play each song from any app (Apple Music, YouTube Music, a CD…) and press Played.</p>
           </div>
         )}
         {tab === 'spotify' && !online && <p className="text-peak">You’re offline — importing from Spotify needs internet.</p>}
@@ -122,6 +135,25 @@ export function ImportDialog({ currentPoolId, onImport, onClose }: {
                     {p.name} <span className="text-dim">· {p.count}</span></button></li>
                 ))}
               </ul>
+            )}
+          </div>
+        )}
+        {tab === 'youtube' && (
+          <div className="flex flex-col gap-3">
+            {!ytKey ? <p className="text-peak">Add a free YouTube API key in Settings → YouTube &amp; YouTube Music first.</p> : !online ? <p className="text-peak">You’re offline — importing from YouTube needs internet.</p> : (
+              <>
+                <div className="flex gap-2">
+                  <input aria-label="YouTube playlist link" placeholder="Paste a YouTube or YouTube Music playlist link" value={ytLink} onChange={(e) => setYtLink(e.target.value)} className="min-w-0 flex-1" />
+                  <button type="button" className="btn btn-a" disabled={!ytLink.trim()} onClick={async () => {
+                    reset();
+                    try {
+                      const r = await youtubePlaylist(ytKey, ytLink);
+                      setReady({ songs: r.songs, source: `“${r.name}” on YouTube${r.skipped ? ` (${r.skipped} video${r.skipped === 1 ? '' : 's'} skipped — private, removed, or not allowed on other websites)` : ''}` });
+                    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
+                  }}>Load</button>
+                </div>
+                <p className="text-xs text-dim">In YouTube Music: open the playlist → Share → Copy link. The playlist must be public or unlisted. Check the titles and artists after importing — they come from the video names.</p>
+              </>
             )}
           </div>
         )}

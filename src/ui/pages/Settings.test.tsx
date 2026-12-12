@@ -107,3 +107,19 @@ test('every game extra starts off and can be switched on', async () => {
   const { useExtras, NO_EXTRAS } = await import('../../app/extrasStore');
   useExtras.setState({ extras: NO_EXTRAS });
 });
+
+test('YouTube key saves and can be tested', async () => {
+  const fetch = vi.fn(async (url: string) => new Response(JSON.stringify(url.includes('/search') ? { items: [] } : { items: [] }), { status: 200 }));
+  vi.stubGlobal('fetch', fetch);
+  render(<MemoryRouter><Settings /></MemoryRouter>);
+  const input = await screen.findByLabelText('YouTube API key');
+  expect(screen.getByRole('button', { name: 'Test key' })).toBeDisabled();
+  await userEvent.type(input, ' AIzaTEST ');
+  await userEvent.click(screen.getByRole('button', { name: 'Save key' }));
+  await waitFor(async () => expect(await repo.getSetting('youtubeKey', '')).toBe('AIzaTEST'));
+  await userEvent.click(screen.getByRole('button', { name: 'Test key' }));
+  expect(await screen.findByText('Works — YouTube is ready.')).toBeInTheDocument();
+  const yt = fetch.mock.calls.map((c) => String(c[0])).find((u) => u.includes('/youtube/v3/'))!;
+  expect(new URL(yt).searchParams.get('key')).toBe('AIzaTEST');
+  vi.unstubAllGlobals();
+});

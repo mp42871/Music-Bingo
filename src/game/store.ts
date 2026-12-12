@@ -25,6 +25,7 @@ import { loadPlayer } from '../spotify/sdk';
 import { openChannel, type AudienceMessage } from './broadcast';
 import { createHybridPort } from './hybridPort';
 import { createFilePlayer } from '../audio/filePlayer';
+import { createYouTubePlayer, type YouTubePlayer } from '../youtube/player';
 import { getAudioBlob, getAudioGain } from '../db/audio';
 import { reportNetworkFailure, useNet } from '../app/online';
 import type { Source } from '../core/offline';
@@ -63,9 +64,11 @@ export const spotifyPort = (): PlaybackPort => createSpotifyPort({
 let filePlayer: ReturnType<typeof createFilePlayer> | null = null;
 
 /** Default port: per song, Spotify / music file / manual depending on the game's music source and the connection. */
+let youtubePlayer: YouTubePlayer | null = null;
 export const hybridPort = (): PlaybackPort => createHybridPort({
   spotify: spotifyPort(),
   file: (filePlayer ??= createFilePlayer()),
+  youtube: (youtubePlayer ??= createYouTubePlayer()),
   getSong: (uri) => [...useGame.getState().songs.values()].find((s) => s.uri === uri),
   getBlob: getAudioBlob,
   getFileGain: getAudioGain,

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { YT_HOST_ID } from '../../youtube/player';
 import { useExtras } from '../../app/extrasStore';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { QuickGame } from '../components/QuickGame';
@@ -134,12 +135,14 @@ export default function Console() {
   const hintsMax = cur ? songHints(cur).filter((h) => !(show !== 'none' && show !== 'title' && /^Artist/.test(h)) && !((show === 'title' || show === 'both') && /^Title/.test(h))).length : 0;
   const currentHints = songExtras(game, cs, cur, g.hintLevel).hints ?? [];
   const hintsShown = currentHints.length;
+  // Games made only of YouTube songs or songs you play yourself don't need a Spotify device.
+  const usesSpotify = game.pool.songs.some((s) => !s.excluded && s.uri.startsWith('spotify:'));
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-5">
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <h1 className="mr-auto font-display text-2xl md:text-3xl">{game.name}</h1>
-        {g.makePort === hybridPort && <DevicePicker onError={(m) => useGame.setState((s) => ({ errors: [...s.errors.slice(-3), m] }))} />}
+        {g.makePort === hybridPort && usesSpotify && <DevicePicker onError={(m) => useGame.setState((s) => ({ errors: [...s.errors.slice(-3), m] }))} />}
         <button type="button" className="btn" onClick={() => window.open(`${window.location.pathname}#/audience`, 'mb-audience', 'width=1280,height=720')}>Open screen for players</button>
         {g.live.code && (
           <span className="chip border-ok text-ok" title="Phones join with this code">
@@ -229,6 +232,11 @@ export default function Console() {
           <Deck cs={cs} song={cur} callNumber={game.calls.length + (waitingToCount ? 1 : 0)} total={game.calls.length + upcoming.length + (waitingToCount ? 1 : 0)} hidden={hidden}
             onReveal={() => g.setReveal(true)} onSeek={(ms) => ctrl.seekTo(ms)} clipMs={game.settings.clipSec * 1000}
             onPlayed={() => ctrl.markPlayed()} source={g.source} />
+          {/* YouTube's own player: it has to stay visible (at least 200×200) while it plays. */}
+          <div className={g.source === 'youtube' ? 'panel flex flex-col items-center gap-1 p-2' : 'hidden'} data-testid="youtube-panel">
+            <div id={YT_HOST_ID} className="h-[220px] w-full max-w-[400px] overflow-hidden rounded-lg bg-black" />
+            <span className="text-xs text-dim">Playing from YouTube · ads may play unless you have YouTube Premium in this browser</span>
+          </div>
           <Transport cs={cs} onPrev={() => ctrl.previous()} onReplay={() => ctrl.replayLast()} onToggle={() => ctrl.togglePause()}
             onNext={() => ctrl.next()} onBack={() => ctrl.seekBy(-10_000)} onFwd={() => ctrl.seekBy(10_000)}
             onVolume={(v) => ctrl.setVolume(v)} onMute={() => ctrl.toggleMute()} onDuck={() => ctrl.toggleDuck()} />

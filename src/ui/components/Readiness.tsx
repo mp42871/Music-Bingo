@@ -13,10 +13,10 @@ export function Readiness({ songs, fileIds, online, onSaveOrder, compact, appCac
   const r = readiness(songs, fileIds);
   const [saved, setSaved] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const spotifySongs = songs.filter((s) => !s.id.startsWith('file:'));
+  const spotifySongs = songs.filter((s) => s.uri.startsWith('spotify:'));
   const verdict = r.manual === 0
     ? `Offline ready: all ${r.total} songs play automatically.`
-    : `Offline ready: ${r.withFile} songs play automatically, ${r.manual} will prompt you to play them in the Spotify app.`;
+    : `Offline ready: ${r.withFile} songs play automatically, ${r.manual} will prompt you to play them yourself (in Spotify or any music app).`;
   return (
     <div className="grid gap-3 text-sm">
       <p className={r.manual === 0 ? 'text-ok' : 'text-ink'}>{verdict}</p>
