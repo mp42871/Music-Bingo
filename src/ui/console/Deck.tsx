@@ -22,7 +22,7 @@ export function Deck({ cs, song, callNumber, total, hidden, onReveal, onSeek, cl
             style={{ background: 'repeating-radial-gradient(circle, #0b0716 0 2px, #17112e 2px 4px)' }}>
             <div className="absolute inset-[31%] overflow-hidden rounded-full border-4 border-night bg-deck-b">
               {song?.artUrl && !hidden && <img src={song.artUrl} alt="" className="size-full object-cover" />}
-              {(hidden || !song?.artUrl) && <div className="grid size-full place-items-center font-display text-2xl text-night">{callNumber || '♪'}</div>}
+              {(hidden || !song?.artUrl) && <div className="grid size-full place-items-center font-display text-2xl text-on-b">{callNumber || '♪'}</div>}
             </div>
             <div className="absolute inset-[48.5%] rounded-full bg-night" />
           </div>

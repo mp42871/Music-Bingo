@@ -10,6 +10,7 @@ import { ClipSettingsPanel } from '../components/ClipSettingsPanel';
 import { Field, PageHeader, Section } from '../components/Field';
 import { DriveSection } from '../components/DriveSection';
 import { LiveSection } from '../components/LiveSection';
+import { ThemeSection } from '../components/ThemeSection';
 
 export default function Settings() {
   const sp = useSpotify();
@@ -33,6 +34,7 @@ export default function Settings() {
       <PageHeader title="Settings" />
       {msg && <p role="status" className="mb-4 rounded-lg border border-ok/40 bg-ok/10 px-3 py-2 text-ok">{msg}</p>}
       <div className="grid gap-5">
+        <ThemeSection />
         <Section
           title="Spotify"
           aside={sp.connected

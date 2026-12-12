@@ -112,7 +112,7 @@ export default function Audience() {
             </div>
           )}
           {m.showQr && m.live && (
-            <div className="flex flex-wrap items-center justify-center gap-6 rounded-2xl bg-white p-5 text-night">
+            <div className="flex flex-wrap items-center justify-center gap-6 rounded-2xl bg-white p-5 text-[#111]">
               <QR text={m.live.joinUrl} size={500} className="size-48" />
               <div className="text-left">
                 <div className="text-2xl font-bold">Play on your phone</div>
@@ -123,7 +123,7 @@ export default function Audience() {
             </div>
           )}
           {m.showQr && !m.live && m.phoneUrl && m.phoneUrl.length <= MAX_PHONE_URL && (
-            <div className="flex flex-col items-center gap-3 rounded-2xl bg-white p-4 text-night">
+            <div className="flex flex-col items-center gap-3 rounded-2xl bg-white p-4 text-[#111]">
               <QR text={m.phoneUrl} size={1200} className="aspect-square h-auto w-[620px] [image-rendering:pixelated]" />
               <div className="text-3xl font-bold">Scan to get your card</div>
             </div>

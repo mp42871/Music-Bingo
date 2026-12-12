@@ -23,7 +23,7 @@ export function Transport({ cs, onPrev, onReplay, onToggle, onNext, onBack, onFw
         <button type="button" className={big} onClick={onPrev} aria-label="Previous song" title="Previous (←)"><Icon d={P.prev} label="Previous" /></button>
         <button type="button" className={big} onClick={onBack} aria-label="Back 10 seconds" title="Back 10s"><Icon d={P.back} label="Back 10 seconds" /></button>
         <button type="button" onClick={onToggle} aria-label={playing ? 'Pause' : 'Play'} title="Play / pause (Space)"
-          className="grid size-16 place-items-center rounded-full bg-deck-b text-night shadow-[0_0_30px_-5px_var(--color-deck-b)] hover:brightness-110">
+          className="grid size-16 place-items-center rounded-full bg-deck-b text-on-b shadow-[0_0_30px_-5px_var(--color-deck-b)] hover:brightness-110">
           <Icon d={playing ? P.pause : P.play} label={playing ? 'Pause' : 'Play'} />
         </button>
         <button type="button" className={big} onClick={onFwd} aria-label="Forward 10 seconds" title="Forward 10s"><Icon d={P.fwd} label="Forward 10 seconds" /></button>

@@ -11,6 +11,8 @@
   --color-ok: #7cf29a;
   --color-ink: #efeaff;
   --color-dim: #9a90c2;
+  --color-on-a: #06121a;
+  --color-on-b: #1a0410;
   --font-display: "Bungee", system-ui, sans-serif;
   --font-sans: "Sora", system-ui, sans-serif;
 }
@@ -20,8 +22,8 @@
   body {
     background: var(--color-night);
     background-image:
-      radial-gradient(1200px 600px at 10% -10%, rgb(45 226 255 / 0.10), transparent 60%),
-      radial-gradient(1000px 600px at 110% 0%, rgb(255 62 165 / 0.10), transparent 60%);
+      radial-gradient(1200px 600px at 10% -10%, color-mix(in srgb, var(--color-deck-a) 10%, transparent), transparent 60%),
+      radial-gradient(1000px 600px at 110% 0%, color-mix(in srgb, var(--color-deck-b) 10%, transparent), transparent 60%);
     background-attachment: fixed;
     color: var(--color-ink);
     font-family: var(--font-sans);
@@ -51,18 +53,18 @@
   .btn:hover:not(:disabled) { border-color: var(--color-deck-a); }
   .btn:active:not(:disabled) { transform: translateY(1px); }
   .btn:disabled { opacity: .45; cursor: not-allowed; }
-  .btn-a { background: var(--color-deck-a); color: #06121a; border-color: transparent; }
-  .btn-a:hover:not(:disabled) { background: #6eeaff; border-color: transparent; }
-  .btn-b { background: var(--color-deck-b); color: #1a0410; border-color: transparent; }
-  .btn-b:hover:not(:disabled) { background: #ff6cbb; border-color: transparent; }
+  .btn-a { background: var(--color-deck-a); color: var(--color-on-a); border-color: transparent; }
+  .btn-a:hover:not(:disabled) { background: color-mix(in srgb, var(--color-deck-a) 80%, white); border-color: transparent; }
+  .btn-b { background: var(--color-deck-b); color: var(--color-on-b); border-color: transparent; }
+  .btn-b:hover:not(:disabled) { background: color-mix(in srgb, var(--color-deck-b) 80%, white); border-color: transparent; }
   .chip {
     display: inline-flex; align-items: center; gap: .3rem; border-radius: 999px; padding: .2rem .65rem;
     font-size: .8rem; border: 1px solid var(--color-rail); background: var(--color-booth-2);
   }
   .chip[aria-pressed="true"] { border-color: var(--color-deck-b); color: var(--color-deck-b); }
   .label { font-size: .8rem; color: var(--color-dim); }
-  .glow-a { text-shadow: 0 0 18px rgb(45 226 255 / .55); }
-  .glow-b { text-shadow: 0 0 18px rgb(255 62 165 / .55); }
+  .glow-a { text-shadow: 0 0 18px color-mix(in srgb, var(--color-deck-a) 55%, transparent); }
+  .glow-b { text-shadow: 0 0 18px color-mix(in srgb, var(--color-deck-b) 55%, transparent); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -71,4 +73,4 @@
 
 @keyframes vinyl-spin { to { transform: rotate(360deg); } }
 .vinyl-spin { animation: vinyl-spin 1.8s linear infinite; }
-.vinyl { box-shadow: 0 0 0 2px #2e2558, 0 20px 60px -20px rgb(255 62 165 / .45); }
+.vinyl { box-shadow: 0 0 0 2px var(--color-rail), 0 20px 60px -20px color-mix(in srgb, var(--color-deck-b) 45%, transparent); }

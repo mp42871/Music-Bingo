@@ -17,6 +17,8 @@ export interface PhoneDef {
   nums?: string;
   /** Live play: the card set behind this game (a following game with the same set keeps paper-card numbers). */
   set?: string;
+  /** The host's app theme, so players' phones match the room. */
+  theme?: string;
   /** Live play: the host started another game — phones move to this code. */
   next?: string;
 }

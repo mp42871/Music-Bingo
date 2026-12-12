@@ -10,7 +10,7 @@ export function JoinQr({ live, phoneUrl, onClose }: {
   const url = live?.joinUrl ?? phoneUrl;
   const tooLong = !live && !!phoneUrl && phoneUrl.length > MAX_PHONE_URL;
   return (
-    <div role="dialog" aria-modal="true" aria-label="Join on your phone" className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-white p-4 text-night" onClick={onClose}>
+    <div role="dialog" aria-modal="true" aria-label="Join on your phone" className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-white p-4 text-[#111]" onClick={onClose}>
       {url && !tooLong ? (
         <>
           {/* Square and crisp at any screen shape (a stretched QR won't scan). */}
@@ -22,7 +22,7 @@ export function JoinQr({ live, phoneUrl, onClose }: {
       ) : (
         <p className="max-w-md text-center text-xl">This game has too many songs for a phone QR code without live play. Use 100 songs or fewer, or set up Live play in Settings.</p>
       )}
-      <button type="button" className="rounded-lg border border-night px-4 py-2" onClick={onClose}>Close</button>
+      <button type="button" className="rounded-lg border border-[#111] px-4 py-2" onClick={onClose}>Close</button>
     </div>
   );
 }

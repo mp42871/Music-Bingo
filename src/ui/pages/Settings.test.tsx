@@ -73,3 +73,10 @@ test('with the site’s live play built in, nothing needs setting up and your ow
   expect(screen.getByLabelText('Supabase Project URL')).toHaveValue('');
   vi.unstubAllGlobals();
 });
+
+test('the app theme can be changed in Settings', async () => {
+  render(<MemoryRouter><Settings /></MemoryRouter>);
+  await userEvent.click(await screen.findByRole('radio', { name: '60s Groovy' }));
+  expect(document.documentElement.dataset.theme).toBe('groovy60s');
+  expect(screen.getByRole('radio', { name: '60s Groovy' })).toHaveAttribute('aria-checked', 'true');
+});

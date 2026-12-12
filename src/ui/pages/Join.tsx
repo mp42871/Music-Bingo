@@ -4,6 +4,7 @@ import { joinBackendFor } from '../../live/config';
 import { deviceId, type LiveBackend, type LiveGame } from '../../live/types';
 import { phoneCard } from '../../core/phone';
 import { useNoPullToRefresh } from '../hooks/useNoPullToRefresh';
+import { applyTheme } from '../../app/themes';
 
 let pollMs = 6000;
 /** Tests use a short interval. */
@@ -72,6 +73,7 @@ export default function Join() {
   }, [code, backend]);
 
   useNoPullToRefresh();
+  useEffect(() => { if (game?.def.theme) applyTheme(game.def.theme, false); }, [game?.def.theme]);
 
   // Keep an eye on the game: when the host starts the next one, follow it (no new QR code needed).
   useEffect(() => {
