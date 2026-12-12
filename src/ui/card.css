@@ -40,3 +40,7 @@
 .bingo-card .bc-cell[data-uncalled='true'] { opacity: .35; }
 .bingo-card button.bc-cell { cursor: pointer; font: inherit; font-weight: 700; }
 .bingo-card .bc-foot { display: flex; justify-content: space-between; font-size: 2.3cqmin; opacity: .7; }
+
+/* Easy mode: a song on this square has been played — tap to daub it */
+.bingo-card .bc-cell[data-played='true'] { box-shadow: 0 0 0 .7cqmin var(--c-accent) inset; animation: bc-played 1.6s ease-in-out infinite alternate; }
+@keyframes bc-played { from { box-shadow: 0 0 0 .5cqmin var(--c-accent) inset; } to { box-shadow: 0 0 0 1.1cqmin var(--c-accent) inset; } }

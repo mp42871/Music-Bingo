@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { useExtras } from '../app/extrasStore';
 import { savedThemeId } from '../app/themes';
 import { useSpotify } from '../app/spotifyStore';
 import { cleanTitle } from '../core/io';
@@ -17,7 +18,7 @@ import { liveSongsFor } from './liveSongs';
 import { withLatestFiles } from '../core/offline';
 import { getAccessToken } from '../spotify/auth';
 import { liveBackend, encodeProject, hostProject, siteProject } from '../live/config';
-import type { LiveClaim } from '../live/types';
+import type { LiveClaim, LiveExtra } from '../live/types';
 import { liveDef } from './phoneLink';
 import { checkClaim, findCard, missingCount } from '../core/claim';
 import { loadPlayer } from '../spotify/sdk';
@@ -112,6 +113,12 @@ interface GameStore {
   recordWinner(w: { cardNumber: number; name?: string; prize?: string; atCall: number }): Promise<void>;
   /** Take a winner off the current round (a wrong tap). */
   removeWinner(cardNumber: number): Promise<void>;
+  /** Game extras: the winner being celebrated on the players' screen right now. */
+  celebration: { card: number; name?: string; prize?: string; at: number } | null;
+  /** Game extras: set this round's prize. */
+  setPrize(prize: string): Promise<void>;
+  /** Game extras: draw one of this round's winners at random. */
+  tieBreak(): Promise<number | null>;
   finish(): Promise<void>;
   markOrderSaved(): Promise<void>;
   persist(): Promise<void>;
@@ -172,6 +179,28 @@ export const useGame = create<GameStore>((set, get) => ({
   game: null, cardSet: null, songs: new Map(), ctrl: null, cs: null, revealed: false, hintLevel: 0, hintSong: null, showQr: false, errors: [], source: null, live: NO_LIVE,
   makePort: hybridPort,
   plan: null,
+  celebration: null,
+  async setPrize(prize) {
+    const g = get().game;
+    if (!g || !g.rounds.length) return;
+    const p = prize.trim().slice(0, 80);
+    const next = { ...g, rounds: g.rounds.map((r, i) => (i === g.rounds.length - 1 ? { ...r, ...(p ? { prize: p } : { prize: undefined }) } : r)) };
+    set({ game: next });
+    broadcast();
+    await saveSafe(next);
+  },
+  async tieBreak() {
+    const g = get().game;
+    const round = g ? currentRound(g) : null;
+    if (!g || !round || round.winners.length < 2) return null;
+    const cards = round.winners.map((w) => w.cardNumber);
+    const winner = cards[Math.floor(Math.random() * cards.length)];
+    const next = { ...g, rounds: g.rounds.map((r, i) => (i === g.rounds.length - 1 ? { ...r, tieBreak: { cards, winner, at: Date.now() } } : r)) };
+    set({ game: next });
+    broadcast();
+    await saveSafe(next);
+    return winner;
+  },
   async setPlan(p) {
     const g = get().game;
     if (!g) return;
@@ -199,6 +228,8 @@ export const useGame = create<GameStore>((set, get) => ({
 
   async load(id) {
     get().ctrl?.detach();
+    resetLiveExtra(); // a newly opened game sends phones fresh extras
+    set({ hintLevel: 0, hintSong: null, celebration: null }); // …and starts with no hints or celebration from the last one
     set({ source: null });
     const stored = await getGame(id);
     if (!stored) return false;
@@ -272,7 +303,13 @@ export const useGame = create<GameStore>((set, get) => ({
   async recordWinner(w) {
     const g = get().game;
     if (!g || !g.rounds.length) return;
-    const next = withWinner(g, w);
+    const ex = useExtras.getState().extras;
+    const roundPrize = ex.prizes ? currentRound(g)?.prize : undefined;
+    const won = roundPrize && !w.prize ? { ...w, prize: roundPrize } : w;
+    const next = withWinner(g, won);
+    const isNew = !currentRound(g)?.winners.some((x) => x.cardNumber === w.cardNumber);
+    if (isNew && ex.celebrate) set({ celebration: { card: won.cardNumber, ...(won.name ? { name: won.name } : {}), ...(won.prize ? { prize: won.prize } : {}), at: Date.now() } });
+    if (isNew && ex.fanfare) playFanfare();
     set({ game: next });
     broadcast();
     get().replan();
@@ -312,6 +349,18 @@ export const useGame = create<GameStore>((set, get) => ({
     const next = { ...g, rounds, status: 'finished' as const, callOrder: get().ctrl?.fullOrder() ?? g.callOrder };
     set({ game: next });
     await saveSafe(next);
+    // Game extras: tonight's playlist, saved to the host's Spotify and offered to guests.
+    if (useExtras.getState().extras.takeHome) {
+      const url = await saveTakeHome(next).catch((e) => { set((s) => ({ errors: [...s.errors.slice(-3), `Couldn’t save tonight’s playlist: ${e instanceof Error ? e.message : String(e)}`] })); return null; });
+      if (url && get().game?.id === next.id) {
+        const done = { ...get().game!, takeHomeUrl: url };
+        set({ game: done });
+        broadcast();
+        await saveSafe(done);
+        const code = get().live.code;
+        if (code) await (await liveBackend())?.setExtra(code, { ...liveExtra(), takeHome: url }).catch(() => {});
+      }
+    }
     await get().stopLive();
   },
   async goLive() {
@@ -408,12 +457,104 @@ function broadcast() {
     phoneUrl: showQr && cardSet ? cachedPhoneUrl(cardSet) : undefined,
     showQr, winners: r?.winners.length ?? 0,
     ended: game.status === 'finished', totalWinners: game.rounds.reduce((n, x) => n + x.winners.length, 0),
+    ...extrasForScreen(game, cs, songs),
     live: useGame.getState().live.code ? { code: useGame.getState().live.code!, joinUrl: useGame.getState().live.joinUrl!, site: useGame.getState().live.typed ? useGame.getState().live.site : '' } : undefined,
   };
   try { channel.postMessage(msg); } catch { /* window closed */ }
+  pushLiveExtra();
 }
 
 export function rebroadcast() { broadcast(); }
+
+/** Game extras for phones in live play (each only when the host turned it on). */
+export function liveExtra(): LiveExtra {
+  const { game, cs, songs, cardSet, hintLevel } = useGame.getState();
+  const ex = useExtras.getState().extras;
+  if (!game || !cs || !cardSet) return {};
+  const out: LiveExtra = {};
+  if (ex.phoneInfo) {
+    const cur = cs.currentId ? songs.get(cs.currentId) : undefined;
+    const se = songExtras(game, cs, cur, hintLevel);
+    if (se.hints?.length) out.hints = se.hints;
+    if (se.shown) out.shown = se.shown;
+    const recent = recentTitles(game, cs, songs);
+    if (recent.length) out.recent = recent;
+  }
+  if (ex.easyMode) {
+    // Same order as the phones' song list (the card set's songs still in play).
+    const index = new Map((cardSet.songs ?? []).filter((s) => !s.excluded).map((s, i) => [s.id, i]));
+    out.called = game.calls.map((c) => index.get(c.songId)).filter((i): i is number => i !== undefined);
+  }
+  if (game.takeHomeUrl) out.takeHome = game.takeHomeUrl;
+  return out;
+}
+
+/** Send phones the latest extras when they change — at most every 2 seconds. */
+let extraSent = '';
+let extraTimer: ReturnType<typeof setTimeout> | null = null;
+function resetLiveExtra() { extraSent = ''; if (extraTimer) clearTimeout(extraTimer); extraTimer = null; }
+function pushLiveExtra() {
+  const code = useGame.getState().live.code;
+  if (!code) return;
+  const extra = liveExtra();
+  const json = JSON.stringify(extra);
+  if (json === extraSent || extraTimer) return;
+  extraTimer = setTimeout(async () => {
+    extraTimer = null;
+    const now = liveExtra(), nowJson = JSON.stringify(now);
+    const c = useGame.getState().live.code;
+    if (!c || nowJson === extraSent) return;
+    extraSent = nowJson;
+    await (await liveBackend())?.setExtra(c, now).catch(() => { extraSent = ''; });
+  }, 2000);
+}
+
+/** Game extras shown on the players' screen (each only when the host turned it on). */
+function extrasForScreen(game: Game, cs: ControllerState, songs: Map<string, Song>): Partial<AudienceMessage> {
+  const ex = useExtras.getState().extras;
+  const r = currentRound(game);
+  const out: Partial<AudienceMessage> = {};
+  const c = useGame.getState().celebration;
+  if (ex.celebrate && c) out.celebrate = c;
+  if (ex.prizes && r?.prize) out.prize = r.prize;
+  if (ex.tieBreaker && r?.tieBreak) out.tieBreak = r.tieBreak;
+  if (ex.recentScreen) out.recent = recentTitles(game, cs, songs);
+  if (game.takeHomeUrl) out.takeHome = game.takeHomeUrl;
+  return out;
+}
+
+/** The last few songs played before the one on now, newest first. */
+export function recentTitles(game: Game, cs: ControllerState | null, songs: Map<string, Song>, n = 5): string[] {
+  const ids = game.calls.map((x) => x.songId).filter((id) => id !== cs?.currentId);
+  return ids.slice(-n).reverse().map((id) => { const s = songs.get(id); return s ? `${songLabel(s)} — ${s.artist}` : ''; }).filter(Boolean);
+}
+
+/** Tonight's playlist: the songs played, in order, as a public playlist in the host's Spotify. */
+async function saveTakeHome(game: Game): Promise<string | null> {
+  const sp = useSpotify.getState();
+  if (!sp.connected || !navigator.onLine) throw new Error('connect Spotify (and be online) to save it');
+  const songs = new Map(game.pool.songs.map((s) => [s.id, s]));
+  const uris = game.calls.map((c) => songs.get(c.songId)?.uri ?? '').filter((u) => u.startsWith('spotify:track:'));
+  if (!uris.length) return null;
+  return sp.api.createPlaylist(`${game.name} — tonight’s songs`, uris, true);
+}
+
+/** A short rising fanfare (made in the browser — no sound file needed). */
+function playFanfare() {
+  try {
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'triangle'; o.frequency.value = f;
+      const t = ctx.currentTime + i * 0.14;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + (i === 3 ? 0.7 : 0.3));
+      o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.8);
+    });
+    setTimeout(() => void ctx.close(), 1500);
+  } catch { /* no audio here */ }
+}
 
 /** The phone-card link only changes with the cards (or theme): build it once, not on every clock tick. */
 const phoneUrls = new WeakMap<CardSet, { theme: string; url: string }>();

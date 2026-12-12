@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useExtras } from '../../app/extrasStore';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { QuickGame } from '../components/QuickGame';
 import { JoinQr } from '../components/JoinQr';
@@ -28,6 +29,7 @@ import { useSpotify } from '../../app/spotifyStore';
 import { listAudio } from '../../db/audio';
 
 export default function Console() {
+  const extras = useExtras((x) => x.extras);
   const update = useUpdate();
   const { gameId } = useParams();
   const nav = useNavigate();
@@ -209,6 +211,20 @@ export default function Console() {
               </span>
             ))}
             <button type="button" className="btn ml-auto" onClick={() => setRoundDlg(true)}>End round</button>
+            {extras.prizes && round && (
+              <label className="flex w-full items-center gap-2 text-sm">🎁 Prize
+                <input aria-label="Prize for this round" key={g.game?.rounds.length} defaultValue={round.prize ?? ''} maxLength={80}
+                  placeholder="e.g. $25 gift card (optional)" className="min-w-0 flex-1"
+                  onBlur={(e) => { if (e.target.value.trim() !== (round.prize ?? '')) void g.setPrize(e.target.value); }}
+                  onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
+              </label>
+            )}
+            {extras.tieBreaker && round && round.winners.length >= 2 && (
+              <div className="flex w-full flex-wrap items-center gap-2 text-sm">
+                <button type="button" className="btn btn-a" onClick={() => void g.tieBreak()}>🎲 Tie-breaker draw</button>
+                {round.tieBreak && <span>Drawn: <strong className="text-ok">{cardNo(round.tieBreak.winner)}</strong>{(() => { const w = round.winners.find((x) => x.cardNumber === round.tieBreak!.winner); return w?.name ? ` (${w.name})` : ''; })()}</span>}
+              </div>
+            )}
           </div>
           <Deck cs={cs} song={cur} callNumber={game.calls.length + (waitingToCount ? 1 : 0)} total={game.calls.length + upcoming.length + (waitingToCount ? 1 : 0)} hidden={hidden}
             onReveal={() => g.setReveal(true)} onSeek={(ms) => ctrl.seekTo(ms)} clipMs={game.settings.clipSec * 1000}

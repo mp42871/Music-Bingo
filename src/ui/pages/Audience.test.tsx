@@ -56,3 +56,17 @@ test('the players’ screen scales to fit the window instead of scrolling', asyn
   expect(box.style.transform).toMatch(/scale\(0\.38\d*\)/); // 360 × 0.96 / 900: limited by the height
   expect(document.querySelector('main')!.className).toMatch(/overflow-hidden/);
 });
+
+test('players’ screen extras: celebration, tie-breaker, prize, recently played, tonight’s playlist', async () => {
+  render(<Audience />);
+  const ch = new BroadcastChannel('music-bingo-audience');
+  await act(async () => { ch.postMessage(msg({ prize: '$25 gift card', recent: ['Jolene — Dolly Parton'], celebrate: { card: 12, name: 'Sam', prize: '$25 gift card', at: Date.now() } })); await new Promise((r) => setTimeout(r, 30)); });
+  expect(await screen.findByTestId('audience-prize')).toHaveTextContent('$25 gift card');
+  expect(screen.getByTestId('audience-recent')).toHaveTextContent('Jolene — Dolly Parton');
+  expect(screen.getByTestId('audience-celebration')).toHaveTextContent('Card #0012 — Sam');
+  await act(async () => { ch.postMessage(msg({ tieBreak: { cards: [3, 9], winner: 9, at: Date.now() } })); await new Promise((r) => setTimeout(r, 30)); });
+  expect(await screen.findByTestId('audience-tiebreak')).toHaveTextContent('Tie-breaker draw');
+  await act(async () => { ch.postMessage(msg({ ended: true, phase: 'done', takeHome: 'https://open.spotify.com/playlist/abc' })); await new Promise((r) => setTimeout(r, 30)); });
+  expect(await screen.findByTestId('audience-take-home')).toHaveTextContent('Take the music home');
+  ch.close();
+});

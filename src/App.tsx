@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { loadExtras } from './app/extrasStore';
 import { loadCleanSetting } from './app/cleanStore';
 import { HashRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { useSpotify } from './app/spotifyStore';
@@ -54,6 +55,7 @@ export default function App() {
   useEffect(() => {
     void useSpotify.getState().init();
     void loadCleanSetting();
+    void loadExtras();
     // Google Drive backup: know the settings up front and load Google's sign-in early, so End game can sign in instantly.
     void Promise.all([refreshGoogleClientId(), loadAutoBackupSetting()]).then(([, on]) => { if (on && googleConnected()) preloadGoogle(); });
     return installPendingRetry(driveService);

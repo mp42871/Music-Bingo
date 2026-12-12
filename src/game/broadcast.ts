@@ -17,6 +17,16 @@ export interface AudienceMessage {
   winners: number;
   /** Shown while the song plays, per the host's "players' screen shows" choice. */
   shown?: { title?: string; artist?: string };
+  /** Game extras: a winner to celebrate (a new `at` starts the confetti). */
+  celebrate?: { card: number; name?: string; prize?: string; at: number };
+  /** Game extras: this round's prize. */
+  prize?: string;
+  /** Game extras: songs played just before this one, newest first. */
+  recent?: string[];
+  /** Game extras: a tie-breaker draw (a new `at` starts it). */
+  tieBreak?: { cards: number[]; winner: number; at: number };
+  /** Game extras: tonight's playlist link, offered at Game over. */
+  takeHome?: string;
   /** The host ended the game. */
   ended?: boolean;
   /** Winners recorded across all rounds (for the game-over screen). */

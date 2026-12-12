@@ -489,3 +489,110 @@ test('playing it yourself: the deck counts the song on deck before you press Pla
   expect(useGame.getState().game!.calls).toHaveLength(0); // not counted until Played
   expect(screen.getByText(/Song 1 of \d+/)).toBeInTheDocument();
 });
+
+describe('game extras (all off unless turned on)', () => {
+  const listen = () => {
+    const ch = new BroadcastChannel('music-bingo-audience');
+    const got: Record<string, unknown>[] = [];
+    ch.onmessage = (e) => { if (e.data?.type === 'state') got.push(e.data); };
+    return { got, close: () => ch.close(), last: () => got.at(-1) ?? {} };
+  };
+  afterEach(async () => { const { useExtras, NO_EXTRAS } = await import('../../app/extrasStore'); useExtras.setState({ extras: NO_EXTRAS }); });
+  const turnOn = async (p: Record<string, boolean>) => { const { useExtras } = await import('../../app/extrasStore'); await act(async () => { await useExtras.getState().set(p); }); };
+
+  test('off: recording a winner sends no celebration, and there is no prize box or tie-breaker', async () => {
+    await setup();
+    const a = listen();
+    await act(async () => { await useGame.getState().recordWinner({ cardNumber: 4, atCall: 0 }); await useGame.getState().recordWinner({ cardNumber: 5, atCall: 0 }); });
+    await waitFor(() => expect(a.got.length).toBeGreaterThan(0));
+    expect(a.last()).not.toHaveProperty('celebrate');
+    expect(screen.queryByLabelText('Prize for this round')).toBeNull();
+    expect(screen.queryByRole('button', { name: '🎲 Tie-breaker draw' })).toBeNull();
+    a.close();
+  });
+
+  test('celebrate + prizes: the winner is celebrated with this round’s prize', async () => {
+    await setup();
+    await turnOn({ celebrate: true, prizes: true });
+    const prize = await screen.findByLabelText('Prize for this round');
+    await userEvent.type(prize, '$25 gift card{Enter}');
+    await waitFor(() => expect(useGame.getState().game!.rounds[0].prize).toBe('$25 gift card'));
+    const a = listen();
+    await act(async () => { await useGame.getState().recordWinner({ cardNumber: 4, name: 'Sam', atCall: 0 }); });
+    await waitFor(() => expect(a.last()).toMatchObject({ prize: '$25 gift card', celebrate: { card: 4, name: 'Sam', prize: '$25 gift card' } }));
+    expect(useGame.getState().game!.rounds[0].winners[0].prize).toBe('$25 gift card');
+    a.close();
+  });
+
+  test('tie-breaker draws one of the round’s winners', async () => {
+    await setup();
+    await turnOn({ tieBreaker: true });
+    await act(async () => { await useGame.getState().recordWinner({ cardNumber: 4, atCall: 0 }); await useGame.getState().recordWinner({ cardNumber: 7, atCall: 0 }); });
+    const a = listen();
+    await userEvent.click(await screen.findByRole('button', { name: '🎲 Tie-breaker draw' }));
+    await waitFor(() => expect([4, 7]).toContain(useGame.getState().game!.rounds[0].tieBreak?.winner));
+    await waitFor(() => expect(a.last()).toHaveProperty('tieBreak'));
+    expect(screen.getByText(/Drawn:/)).toBeInTheDocument();
+    a.close();
+  });
+
+  test('recently played goes to the players’ screen only when turned on', async () => {
+    await setup();
+    await userEvent.keyboard(' ');
+    await waitFor(() => expect(useGame.getState().game!.calls).toHaveLength(1));
+    await userEvent.keyboard('{ArrowRight}');
+    await waitFor(() => expect(useGame.getState().game!.calls).toHaveLength(2));
+    const a = listen();
+    await turnOn({ recentScreen: true });
+    act(() => useGame.getState().setReveal(false));
+    await waitFor(() => expect((a.last().recent as string[] | undefined)?.length).toBe(1));
+    a.close();
+  });
+
+  test('tonight’s playlist: ending the game saves the songs to Spotify and offers the link', async () => {
+    const { useSpotify } = await import('../../app/spotifyStore');
+    const createPlaylist = vi.fn(async () => 'https://open.spotify.com/playlist/abc');
+    useSpotify.setState({ connected: true, api: { ...useSpotify.getState().api, createPlaylist } as never });
+    await setup();
+    await turnOn({ takeHome: true });
+    await userEvent.keyboard(' ');
+    await waitFor(() => expect(useGame.getState().game!.calls).toHaveLength(1));
+    const a = listen();
+    await userEvent.click(screen.getByRole('button', { name: 'End round' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Next round' })).getByRole('button', { name: 'End game' }));
+    await waitFor(async () => expect((await repo.getGame('g1'))!.takeHomeUrl).toBe('https://open.spotify.com/playlist/abc'));
+    expect(createPlaylist).toHaveBeenCalledWith('Friday — tonight’s songs', [expect.stringMatching(/^spotify:track:/)], true);
+    await waitFor(() => expect(a.got.some((m) => m.takeHome === 'https://open.spotify.com/playlist/abc')).toBe(true));
+    a.close();
+  });
+
+  test('phones get hints, recent songs and easy-mode info only when those are on', async () => {
+    const { liveExtra } = await import('../../game/store');
+    await setup();
+    await userEvent.keyboard(' ');
+    await waitFor(() => expect(useGame.getState().game!.calls).toHaveLength(1));
+    act(() => useGame.getState().giveHint());
+    expect(liveExtra()).toEqual({});
+    await turnOn({ phoneInfo: true, easyMode: true });
+    const ex = liveExtra();
+    expect(ex.hints?.length).toBe(1);
+    expect(ex.called).toHaveLength(1);
+  });
+});
+
+test('with Info on phones on, the DJ screen sends hints to phones in live play (a moment later)', async () => {
+  const { createFakeBackend } = await import('../../live/fake');
+  const { setLiveBackend } = await import('../../live/config');
+  const { useExtras, NO_EXTRAS } = await import('../../app/extrasStore');
+  const fake = createFakeBackend();
+  setLiveBackend(fake);
+  await setup();
+  const code = (await screen.findByText(/Live: \d{4}/)).textContent!.match(/\d{4}/)![0];
+  await act(async () => { await useExtras.getState().set({ phoneInfo: true }); });
+  await userEvent.keyboard(' ');
+  await waitFor(() => expect(useGame.getState().game!.calls).toHaveLength(1));
+  act(() => useGame.getState().giveHint());
+  await waitFor(async () => expect((await fake.gameStatus(code))?.extra?.hints?.length).toBe(1), { timeout: 6000 });
+  useExtras.setState({ extras: NO_EXTRAS });
+  setLiveBackend(undefined);
+}, 15_000);

@@ -96,3 +96,14 @@ test('Clean songs only can be turned on in Settings', async () => {
   await waitFor(async () => expect(await repo.getSetting('cleanOnly', true)).toBe(false));
   (await import('../../app/cleanStore')).useClean.setState({ on: false });
 });
+
+test('every game extra starts off and can be switched on', async () => {
+  render(<MemoryRouter><Settings /></MemoryRouter>);
+  for (const name of ['Celebrate winners', 'Winner fanfare', 'Prizes per round', 'Recently played', 'Tie-breaker draw', 'Info on phones', 'Easy mode', 'Tonight’s playlist']) {
+    expect(await screen.findByRole('switch', { name })).toHaveAttribute('aria-checked', 'false');
+  }
+  await userEvent.click(screen.getByRole('switch', { name: 'Celebrate winners' }));
+  await waitFor(async () => expect((await repo.getSetting<{ celebrate?: boolean }>('extras', {})).celebrate).toBe(true));
+  const { useExtras, NO_EXTRAS } = await import('../../app/extrasStore');
+  useExtras.setState({ extras: NO_EXTRAS });
+});

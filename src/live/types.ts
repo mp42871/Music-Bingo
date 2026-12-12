@@ -1,6 +1,17 @@
 import type { PhoneDef } from '../core/phone';
 
-export interface LiveGame { code: string; title: string; def: PhoneDef; status: 'open' | 'closed' }
+export interface LiveGame { code: string; title: string; def: PhoneDef; status: 'open' | 'closed'; extra?: LiveExtra }
+
+/** What phones see besides their cards (Game extras; each part only when the host turned it on). */
+export interface LiveExtra {
+  hints?: string[];
+  shown?: { title?: string; artist?: string };
+  recent?: string[];
+  /** Easy mode: songs played so far, as indexes into the game's song list. */
+  called?: number[];
+  /** Tonight's playlist link, at the end. */
+  takeHome?: string;
+}
 export interface LiveClaim { id: string; code: string; cardNumber: number; name: string; at: number }
 
 /** Everything live play needs from a shared backend (Supabase in the app, in-memory in tests). */
@@ -15,7 +26,9 @@ export interface LiveBackend {
   // players
   getGame(code: string): Promise<LiveGame | null>;
   /** Just whether the game is open and where it moved to — what phones check every few seconds (tiny). */
-  gameStatus(code: string): Promise<{ status: LiveGame['status']; next?: string } | null>;
+  gameStatus(code: string): Promise<{ status: LiveGame['status']; next?: string; extra?: LiveExtra } | null>;
+  /** Host: update what phones see besides their cards (small; sent every few seconds at most). */
+  setExtra(code: string, extra: LiveExtra): Promise<void>;
   takenNumbers(code: string): Promise<number[]>;
   /** Hold a card on this phone. One phone per card number; the same phone may rejoin. */
   join(code: string, cardNumber: number, name: string, device: string): Promise<void>;

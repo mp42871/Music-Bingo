@@ -239,3 +239,17 @@ test('phones only ask for the game’s status every few seconds, not the whole g
   await waitFor(() => expect(status.mock.calls.length).toBeGreaterThan(3));
   expect(whole.mock.calls.length).toBe(loads);
 });
+
+test('phones show the host’s extras: info, easy-mode glow, and tonight’s playlist at the end', async () => {
+  (await import('./Join')).setJoinPollMs(30);
+  open(`/join/${code}`);
+  await userEvent.click(await screen.findByRole('button', { name: 'Give me a random card' }));
+  await screen.findByTestId('card-number');
+  await fake.setExtra(code, { hints: ['Released in 1985'], recent: ['Take On Me — a-ha'], called: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19] });
+  expect(await screen.findByTestId('phone-info')).toHaveTextContent('Released in 1985');
+  expect(screen.getByText(/Easy mode: glowing squares/)).toBeInTheDocument();
+  await waitFor(() => expect(document.querySelectorAll('[data-played="true"]').length).toBeGreaterThan(0));
+  await fake.setExtra(code, { takeHome: 'https://open.spotify.com/playlist/abc' });
+  await fake.close(code);
+  expect(await screen.findByRole('link', { name: '🎵 Save tonight’s songs on Spotify' })).toHaveAttribute('href', 'https://open.spotify.com/playlist/abc');
+});

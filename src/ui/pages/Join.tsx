@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { joinBackendFor } from '../../live/config';
-import { deviceId, type LiveBackend, type LiveGame } from '../../live/types';
+import { deviceId, type LiveBackend, type LiveExtra, type LiveGame } from '../../live/types';
 import { phoneCard } from '../../core/phone';
 import { useNoPullToRefresh } from '../hooks/useNoPullToRefresh';
 import { applyTheme } from '../../app/themes';
@@ -47,6 +47,7 @@ export default function Join() {
   const [carried, setCarried] = useState<{ kept: number[]; dropped: number[] } | null>(null);
   const [ready, setReady] = useState(false);
   const [offline, setOffline] = useState(false);
+  const [extra, setExtra] = useState<LiveExtra | undefined>(undefined);
   const p = params.get('p');
 
   useEffect(() => { void joinBackendFor(params.get('p')).then(setBackend); }, [params]);
@@ -83,6 +84,7 @@ export default function Join() {
       const st = await backend.gameStatus(code).catch(() => undefined);
       if (st === undefined) return; // offline for a moment: try again next time
       setOffline(false);
+      setExtra((old) => (JSON.stringify(old) === JSON.stringify(st?.extra) ? old : st?.extra));
       if (st?.next && st.next !== code) {
         const saved = read<Saved>(`mb.join.${code}`);
         write(CARRY, { to: st.next, name: saved?.name ?? '', numbers: (saved?.cards ?? []).map((c) => c.number), set: game.def.set });
@@ -118,6 +120,9 @@ export default function Join() {
         <div className="font-display text-3xl">Game over!</div>
         <p className="mt-1">The host ended “{game.title}”. Thanks for playing!</p>
       </div>
+      {extra?.takeHome && (
+        <a href={extra.takeHome} target="_blank" rel="noreferrer" className="btn btn-a mt-4 w-full py-3 text-lg">🎵 Save tonight’s songs on Spotify</a>
+      )}
       <p className="mt-4 text-base text-dim">Joining the next game? Keep this page open and you’ll be moved there automatically — or scan the new QR code or type its game code.</p>
       <div className="mt-4"><JoinAnother p={p} /></div>
     </main>
@@ -137,7 +142,7 @@ export default function Join() {
           {carried.dropped.length ? ` Card ${carried.dropped.map((n) => `#${String(n).padStart(4, '0')}`).join(', ')} isn’t in this game — pick a card.` : ''}
         </p>
       )}
-      <PlayerCards key={code} def={game.def} storageKey={`mb.join.${code}`} live={{
+      <PlayerCards key={code} def={game.def} extra={extra} storageKey={`mb.join.${code}`} live={{
         taken: () => backend!.takenNumbers(code),
         join: (n, name) => backend!.join(code, n, name, deviceId()),
         leave: (n) => backend!.leave(code, n, deviceId()),

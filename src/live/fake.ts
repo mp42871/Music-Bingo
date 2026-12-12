@@ -1,9 +1,9 @@
 import type { PhoneDef } from '../core/phone';
-import { LIVE_REFUSALS, randomCode, type LiveBackend, type LiveClaim } from './types';
+import { LIVE_REFUSALS, randomCode, type LiveBackend, type LiveClaim, type LiveExtra } from './types';
 
 /** In-memory live backend shared by host and players (tests, and a single-browser demo). */
 export function createFakeBackend(): LiveBackend & { claims: LiveClaim[]; players: { code: string; cardNumber: number; name: string; device: string }[] } {
-  const games = new Map<string, { title: string; def: PhoneDef; status: 'open' | 'closed' }>();
+  const games = new Map<string, { title: string; def: PhoneDef; status: 'open' | 'closed'; extra?: LiveExtra }>();
   const players: { code: string; cardNumber: number; name: string; device: string }[] = [];
   const count = (code: string) => { for (const w of watchers) if (w.code === code) w.on.players(players.filter((p) => p.code === code).map((p) => p.cardNumber)); };
   const claims: LiveClaim[] = [];
@@ -26,7 +26,8 @@ export function createFakeBackend(): LiveBackend & { claims: LiveClaim[]; player
       return () => watchers.delete(w);
     },
     async getGame(code) { const g = games.get(code); return g ? { code, ...g } : null; },
-    async gameStatus(code) { const g = games.get(code); return g ? { status: g.status, ...(g.def.next ? { next: g.def.next } : {}) } : null; },
+    async gameStatus(code) { const g = games.get(code); return g ? { status: g.status, ...(g.def.next ? { next: g.def.next } : {}), ...(g.extra ? { extra: g.extra } : {}) } : null; },
+    async setExtra(code, extra) { const g = games.get(code); if (g) g.extra = extra; },
     async takenNumbers(code) { return players.filter((p) => p.code === code).map((p) => p.cardNumber); },
     async join(code, cardNumber, name, device) {
       const g = games.get(code);

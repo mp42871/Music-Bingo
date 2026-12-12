@@ -147,9 +147,9 @@ export class SpotifyApi {
     }
   }
 
-  async createPlaylist(name: string, uris: string[]): Promise<string> {
+  async createPlaylist(name: string, uris: string[], isPublic = false): Promise<string> {
     const p = await this.req<{ id: string; external_urls?: { spotify?: string } }>('/me/playlists', {
-      method: 'POST', body: JSON.stringify({ name, public: false, description: 'Made with Music Bingo' }),
+      method: 'POST', body: JSON.stringify({ name, public: isPublic, description: 'Made with Music Bingo' }),
     });
     for (let i = 0; i < uris.length; i += 100)
       await this.req(`/playlists/${p.id}/tracks`, { method: 'POST', body: JSON.stringify({ uris: uris.slice(i, i + 100) }) });

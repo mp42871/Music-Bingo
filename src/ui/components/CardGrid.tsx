@@ -52,9 +52,11 @@ export function shrinkToFit(root: HTMLElement) {
   }
 }
 
-export function CardGrid({ card, layout, songsById, style, marked, highlightMask, uncalled, onToggle, showQr, hideNumber, className = '' }: {
+export function CardGrid({ card, layout, songsById, style, marked, highlightMask, uncalled, played, onToggle, showQr, hideNumber, className = '' }: {
   card: Card; layout: CardLayout; songsById: Map<string, Song>; style: PrintStyle;
   marked?: boolean[]; highlightMask?: number[] | null; uncalled?: boolean[];
+  /** Easy mode on phones: squares whose song has been played (a hint, not a daub). */
+  played?: boolean[];
   onToggle?: (i: number) => void; showQr?: boolean; hideNumber?: boolean; className?: string;
 }) {
   const n = layout.size;
@@ -120,6 +122,7 @@ export function CardGrid({ card, layout, songsById, style, marked, highlightMask
                 'data-marked': marked ? String(!!marked[i]) : undefined,
                 'data-hl': hl.has(i) ? 'true' : undefined,
                 'data-uncalled': uncalled?.[i] ? 'true' : undefined,
+                'data-played': played?.[i] && !marked?.[i] ? 'true' : undefined,
                 style: art ? { backgroundImage: `url(${t.art})` } : undefined,
               };
               const inner = free && style.theme === 'vinyl'

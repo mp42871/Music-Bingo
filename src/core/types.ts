@@ -51,6 +51,10 @@ export interface Round {
   startCall: number; endCall?: number;
   /** Card numbers the host took off the winners list (a wrong tap). */
   removedWinners?: number[];
+  /** What this round's winners get (Game extras → Prizes per round). */
+  prize?: string;
+  /** Tie-breaker draw among this round's winners. */
+  tieBreak?: { cards: number[]; winner: number; at: number };
 }
 export interface ClipSettings {
   clipSec: number; gapSec: number;
@@ -89,6 +93,8 @@ export interface Game {
   inPlay?: string;
   /** Aim for each round's first bingo around this many songs into the round (empty = songs in random order). */
   firstBingoAt?: number;
+  /** "Tonight's playlist": the songs played, saved to the host's Spotify at the end. */
+  takeHomeUrl?: string;
 }
 export interface ResumePoint { songId: string; positionMs: number; clipElapsedMs: number; clipStartMs: number }
 export interface AudioFile {

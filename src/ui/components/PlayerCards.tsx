@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { phoneCard, phoneDefToPool, typedNumberProblem, type PhoneDef } from '../../core/phone';
 import { DEFAULT_STYLE } from '../../core/style';
-import { pickFreeNumber } from '../../live/types';
+import { pickFreeNumber, type LiveExtra } from '../../live/types';
 import { CardGrid, cardNo } from './CardGrid';
 
 interface MyCard { number: number; marks: number[]; history: number[] }
@@ -16,8 +16,10 @@ const store = (key: string, s: Saved) => { try { localStorage.setItem(key, JSON.
  * A player's cards on a phone: pick a number or get a random one, several cards in tabs,
  * tap to daub, Undo, Clear. With live play, joining and BINGO go to the host; without, BINGO says "shout".
  */
-export function PlayerCards({ def, storageKey, live }: {
+export function PlayerCards({ def, storageKey, live, extra }: {
   def: PhoneDef; storageKey: string;
+  /** Game extras from the host: hints, song info, recently played, easy mode. */
+  extra?: LiveExtra;
   live?: { taken(): Promise<number[]>; join(n: number, name: string): Promise<void>; leave(n: number): Promise<void>; claim(n: number, name: string): Promise<void> };
 }) {
   const [saved, setSaved] = useState<Saved>(() => load(storageKey));
@@ -53,6 +55,9 @@ export function PlayerCards({ def, storageKey, live }: {
   const mine = saved.cards[Math.min(saved.active, saved.cards.length - 1)];
   const card = mine ? phoneCard(def, mine.number) : null;
   const marked = card ? card.cells.map((_, i) => mine.marks.includes(i)) : [];
+  // Easy mode: light up squares whose song has been played (the phone's song ids are "p" + index).
+  const calledIds = useMemo(() => new Set((extra?.called ?? []).map((i) => `p${i}`)), [extra?.called]);
+  const played = card && extra?.called ? card.cells.map((c) => c.kind === 'song' && calledIds.has(c.songId)) : undefined;
   const setMine = (c: MyCard) => update({ ...saved, cards: saved.cards.map((x) => (x.number === mine.number ? c : x)) });
   const toggle = (i: number) => {
     if (!card || card.cells[i].kind === 'free') return;
@@ -129,12 +134,20 @@ export function PlayerCards({ def, storageKey, live }: {
           </div>
           {card && (
             <>
+              {(extra?.hints?.length || extra?.shown || extra?.recent?.length) ? (
+                <div data-testid="phone-info" className="panel grid gap-1 px-3 py-2 text-sm">
+                  {extra.shown && <div>Now: <strong>{[extra.shown.title, extra.shown.artist].filter(Boolean).join(' — ')}</strong></div>}
+                  {extra.hints?.map((h, i) => <div key={i} className="font-mono">💡 {h}</div>)}
+                  {extra.recent?.length ? <div className="text-dim">Recently: {extra.recent.slice(0, 3).join(' · ')}</div> : null}
+                </div>
+              ) : null}
+              {played && <p className="px-1 text-xs text-dim">Easy mode: glowing squares have been played — tap them to daub.</p>}
               <div className="flex items-center justify-between px-1">
                 <span className="text-sm text-dim">Tap a square when you hear that song</span>
                 <span data-testid="card-number" className="font-display text-3xl text-deck-a">{cardNo(card.number)}</span>
               </div>
               <div className="aspect-square w-full">
-                <CardGrid card={card} layout={def.layout} songsById={songs} style={{ ...DEFAULT_STYLE, title: def.title }} marked={marked} onToggle={toggle} />
+                <CardGrid card={card} layout={def.layout} songsById={songs} style={{ ...DEFAULT_STYLE, title: def.title }} marked={marked} played={played} onToggle={toggle} />
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" className="btn" disabled={!mine.history.length} onClick={undo}>Undo</button>

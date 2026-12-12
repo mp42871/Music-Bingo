@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ExtrasSection } from '../components/ExtrasSection';
 import { Switch } from '../components/Switch';
 import { useClean } from '../../app/cleanStore';
 import { useSpotify } from '../../app/spotifyStore';
@@ -88,6 +89,8 @@ export default function Settings() {
           {cleanMsg && <p role="status" className={`mt-2 rounded-lg border px-3 py-2 text-sm ${cleanOn ? 'border-ok/40 bg-ok/10 text-ok' : 'border-rail text-dim'}`}>{cleanMsg}</p>}
           <p className="mt-2 text-sm text-dim">When it’s on: searches, instant playlists and quick games skip songs Spotify marks explicit (and pick the clean version of hand-picked songs). Explicit songs already in a playlist are marked <strong className="text-deck-b">E</strong> and left out of new cards — tick “Use” on one in the playlist to keep it anyway. Cards you already made and games already started don’t change.</p>
         </Section>
+
+        <ExtrasSection />
 
         <Section title="Even volume">
           <p className="text-sm text-dim">Music files you add are levelled automatically. For Spotify songs, turn on <strong className="text-ink">Normalize volume</strong> in your Spotify app (Settings → Audio quality / Playback) — Spotify does its own levelling where it supports it. Any song that still sounds too loud or quiet: set its <strong className="text-ink">Vol</strong> adjustment in the playlist.</p>

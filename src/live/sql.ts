@@ -28,6 +28,11 @@ delete from live_players a using live_players b
   where a.code = b.code and a.card_number = b.card_number and a.id > b.id;
 create unique index if not exists live_players_one_phone_per_card on live_players (code, card_number);
 
+-- Game extras for phones (hints, recently played, easy mode…): small, updated by the host.
+alter table live_games add column if not exists extra jsonb not null default '{}'::jsonb;
+alter table live_games drop constraint if exists live_games_extra_size;
+alter table live_games add constraint live_games_extra_size check (pg_column_size(extra) <= 20000) not valid;
+
 -- Limits, so nobody can fill this free project: game sizes, games per host, old games cleared out.
 alter table live_games drop constraint if exists live_games_title_size;
 alter table live_games add constraint live_games_title_size check (char_length(title) <= 200) not valid;

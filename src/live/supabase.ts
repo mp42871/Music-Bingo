@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { PhoneDef } from '../core/phone';
-import { LIVE_REFUSALS, randomCode, type LiveBackend } from './types';
+import { LIVE_REFUSALS, randomCode, type LiveBackend, type LiveExtra } from './types';
 
 const friendly = (e: { message?: string } | null, fallback: string) =>
   new Error(
@@ -76,11 +76,17 @@ export function createSupabaseBackend(url: string, key: string): LiveBackend {
       return data as never;
     },
     async gameStatus(code) {
-      const { data, error } = await sb.from('live_games').select('status,next:def->>next').eq('code', code).maybeSingle();
-      if (error) throw friendly(error, 'Couldn’t reach the game.');
-      if (!data) return null;
-      const r = data as { status: 'open' | 'closed'; next: string | null };
-      return { status: r.status, ...(r.next ? { next: r.next } : {}) };
+      let res = await sb.from('live_games').select('status,next:def->>next,extra').eq('code', code).maybeSingle();
+      // Before the newest setup script there's no "extra" column: ask without it.
+      if (res.error && /extra/.test(res.error.message)) res = await sb.from('live_games').select('status,next:def->>next').eq('code', code).maybeSingle();
+      if (res.error) throw friendly(res.error, 'Couldn’t reach the game.');
+      if (!res.data) return null;
+      const r = res.data as { status: 'open' | 'closed'; next: string | null; extra?: LiveExtra | null };
+      return { status: r.status, ...(r.next ? { next: r.next } : {}), ...(r.extra && Object.keys(r.extra).length ? { extra: r.extra } : {}) };
+    },
+    async setExtra(code, extra) {
+      const uid = await ensureHost();
+      await sb.from('live_games').update({ extra }).eq('code', code).eq('host', uid);
     },
     async takenNumbers(code) {
       const { data } = await sb.from('live_players').select('card_number').eq('code', code);
