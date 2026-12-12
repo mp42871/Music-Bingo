@@ -38,6 +38,13 @@ export default function Designer() {
   return <DesignerPage key={params.get('edit') ?? 'new'} />;
 }
 
+/** Card set id → names of unfinished games using it. */
+async function usedByGames(): Promise<Map<string, string[]>> {
+  const m = new Map<string, string[]>();
+  for (const g of await listGames()) if (g.status !== 'finished') m.set(g.cardSetId, [...(m.get(g.cardSetId) ?? []), g.name]);
+  return m;
+}
+
 /** "80s Hits", then "80s Hits (2)", "80s Hits (3)"… so saved sets are easy to tell apart. */
 export function uniqueSetName(base: string, existing: string[]): string {
   const b = base.trim() || 'Bingo cards';
@@ -58,12 +65,15 @@ function DesignerPage() {
   const [seed, setSeed] = useState(randomSeed());
   const [pattern, setPattern] = useState('line');
   const [sets, setSets] = useState<CardSet[]>([]);
+  /** Card sets used by a running or unfinished game (they can't be deleted), with those games' names. */
+  const [inUse, setInUse] = useState<Map<string, string[]>>(new Map());
   const [err, setErr] = useState<string | null>(null);
   const editId = params.get('edit');
   const [editing, setEditing] = useState<CardSet | null>(null);
 
   useEffect(() => {
     listCardSets().then(setSets);
+    void usedByGames().then(setInUse);
     if (editId) {
       // Change layout of an existing set: start from its current settings.
       Promise.all([getCardSet(editId), listPools()]).then(([s, ps]) => {
@@ -364,8 +374,18 @@ function DesignerPage() {
                     <span className="min-w-0 flex-1 truncate">{s.name} <span className="text-dim">· {s.cards.length} cards · {new Date(s.createdAt).toLocaleDateString()}</span></span>
                     <Link to={`/sets/${s.id}`} className="btn px-2 py-1 text-xs">Edit</Link>
                     <Link to={`/print/${s.id}`} className="btn px-2 py-1 text-xs">Print</Link>
-                    <button type="button" className="btn px-2 py-1 text-xs" aria-label={`Delete ${s.name}`}
-                      onClick={async () => { if (confirm('Delete this card set? Games that used it can no longer check cards.')) { await deleteCardSet(s.id); setSets(await listCardSets()); } }}>✕</button>
+                    {inUse.has(s.id) ? (
+                      <span className="chip px-2 py-1 text-xs text-peak" title={`In use by ${inUse.get(s.id)!.map((g) => `“${g}”`).join(', ')} — finish or clear that game to delete these cards`}
+                        aria-label={`${s.name} can’t be deleted — in use by a game`}>🔒 In a game</span>
+                    ) : (
+                      <button type="button" className="btn px-2 py-1 text-xs" aria-label={`Delete ${s.name}`}
+                        onClick={async () => {
+                          if (!confirm(`Delete “${s.name}”? Finished games that used it can no longer check cards.`)) return;
+                          try { await deleteCardSet(s.id); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
+                          setSets(await listCardSets());
+                          setInUse(await usedByGames());
+                        }}>✕</button>
+                    )}
                   </li>
                 ))}
               </ul>

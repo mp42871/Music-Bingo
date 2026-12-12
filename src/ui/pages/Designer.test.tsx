@@ -143,3 +143,36 @@ test('unique set names', async () => {
   expect(uniqueSetName('80s Hits', ['80s Hits', '80s Hits (2)'])).toBe('80s Hits (3)');
   expect(uniqueSetName('  ', [])).toBe('Bingo cards');
 });
+
+describe('deleting card sets', () => {
+  const setup = async (status: 'live' | 'setup' | 'finished') => {
+    const { saveGame } = await import('../../db/repo');
+    const { DEFAULT_CLIP } = await import('../../core/clip');
+    await savePool(catPool());
+    await saveCardSet({ ...generateCardSet(catPool(), layout(), { seed: 3, count: 10, startNumber: 1 }).set, id: 'cs', name: 'Gala' });
+    await saveGame({ id: 'g', name: 'Friday Bingo', createdAt: 1, pool: catPool(), cardSetId: 'cs', settings: DEFAULT_CLIP, callOrder: [], calls: [], rounds: [], status });
+    render(<MemoryRouter initialEntries={['/designer?pool=p1']}><Designer /></MemoryRouter>);
+  };
+
+  test.each(['live', 'setup'] as const)('cards used by a %s game show a lock instead of delete', async (status) => {
+    await setup(status);
+    expect(await screen.findByLabelText('Gala can’t be deleted — in use by a game')).toHaveTextContent('In a game');
+    expect(screen.queryByRole('button', { name: 'Delete Gala' })).toBeNull();
+  });
+
+  test('cards used only by finished games can still be deleted', async () => {
+    window.confirm = () => true;
+    await setup('finished');
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete Gala' }));
+    await waitFor(async () => expect(await listCardSets()).toHaveLength(0));
+  });
+
+  test('the delete itself refuses while a game is unfinished, and says how to free the cards', async () => {
+    const { deleteCardSet, CardSetInUseError } = await import('../../db/repo');
+    await setup('live');
+    const err = await deleteCardSet('cs').catch((e) => e);
+    expect(err).toBeInstanceOf(CardSetInUseError);
+    expect(err.message).toMatch(/in use by the game “Friday Bingo”.*Pick up where you left off/);
+    expect(await listCardSets()).toHaveLength(1);
+  });
+});

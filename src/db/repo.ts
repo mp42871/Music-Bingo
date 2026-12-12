@@ -9,7 +9,24 @@ export const deletePool = (id: string) => db.pools.delete(id);
 export const saveCardSet = (s: CardSet) => db.cardSets.put(s);
 export const getCardSet = (id: string) => db.cardSets.get(id);
 export const listCardSets = () => db.cardSets.orderBy('createdAt').reverse().toArray();
-export const deleteCardSet = (id: string) => db.cardSets.delete(id);
+/** A card set can't be deleted while a game that isn't finished uses it (a running game, or one in "Pick up where you left off"). */
+export class CardSetInUseError extends Error {
+  constructor(public games: string[]) {
+    super(`These cards are in use by ${games.length === 1 ? `the game “${games[0]}”` : `${games.length} games (${games.map((g) => `“${g}”`).join(', ')})`}. Finish the game, or clear it from “Pick up where you left off” on the Play page, then delete the cards.`);
+    this.name = 'CardSetInUseError';
+  }
+}
+
+/** Unfinished games using this card set. */
+export async function gamesUsingCardSet(id: string): Promise<string[]> {
+  return (await db.games.toArray()).filter((g) => g.cardSetId === id && g.status !== 'finished').map((g) => g.name);
+}
+
+export async function deleteCardSet(id: string): Promise<void> {
+  const games = await gamesUsingCardSet(id);
+  if (games.length) throw new CardSetInUseError(games);
+  await db.cardSets.delete(id);
+}
 
 export const saveGame = (g: Game) => db.games.put(g);
 export const getGame = (id: string) => db.games.get(id);
