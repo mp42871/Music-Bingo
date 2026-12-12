@@ -13,7 +13,7 @@ const artistOk = (line: MatchLine, s: Song) => {
 };
 
 export async function matchLines(
-  api: Pick<SpotifyApi, 'searchTracks'>, lines: MatchLine[], onProgress?: (done: number) => void,
+  api: Pick<SpotifyApi, 'searchTracks'>, lines: MatchLine[], onProgress?: (done: number) => void, opts: { clean?: boolean } = {},
 ): Promise<MatchResult[]> {
   const out: MatchResult[] = [];
   for (let i = 0; i < lines.length; i++) {
@@ -26,6 +26,8 @@ export async function matchLines(
     } catch {
       candidates = [];
     }
+    // Clean songs only: try the clean version first.
+    if (opts.clean) candidates = [...candidates].sort((a, b) => Number(!!a.explicit) - Number(!!b.explicit));
     const exact = candidates.filter((c) => normalizeTitle(c.title) === normalizeTitle(line.title) && artistOk(line, c));
     const decorate = (s: Song): Song => ({ ...s, categories: line.categories ?? [], ...(line.startMs !== undefined ? { startMs: line.startMs } : {}) });
     if (exact.length === 1 || (exact.length > 1 && line.artist)) out.push({ line, status: 'matched', candidates: candidates.map(decorate), chosen: decorate(exact[0]) });

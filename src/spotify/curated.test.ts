@@ -47,3 +47,14 @@ test('collectCurated stops at the amount wanted and can continue', async () => {
   expect(rest.songs).toHaveLength(6);
   expect(rest.done).toBe(true);
 });
+
+test('Clean songs only picks the clean version of a hand-picked song, or skips it', async () => {
+  const api = { searchTracks: vi.fn(async () => ({ total: 2, songs: [
+    song(1, { title: 'Hey Ya!', artist: 'OutKast', explicit: true }),
+    song(2, { title: 'Hey Ya!', artist: 'OutKast', explicit: false }),
+  ] })) };
+  expect((await lookupSong(api, { artist: 'OutKast', title: 'Hey Ya!' }, true))!.id).toBe('s2');
+  const onlyExplicit = { searchTracks: vi.fn(async () => ({ total: 1, songs: [song(3, { title: 'Bad Song', artist: 'Band', explicit: true })] })) };
+  expect(await lookupSong(onlyExplicit, { artist: 'Band', title: 'Bad Song' }, true)).toBeNull();
+  expect((await lookupSong(onlyExplicit, { artist: 'Band', title: 'Bad Song' }))!.id).toBe('s3'); // without the setting it's found
+});

@@ -8,6 +8,8 @@ export interface Song {
   sourceIds?: string[];
   /** Host's volume adjustment for this song in dB (−9…+9). */
   volumeDb?: number;
+  /** Spotify marks the lyrics explicit (undefined = not checked yet). */
+  explicit?: boolean;
 }
 export interface Pool {
   id: string; name: string; songs: Song[]; categories: string[];

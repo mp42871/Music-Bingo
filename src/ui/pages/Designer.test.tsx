@@ -93,3 +93,19 @@ test('changing the layout keeps songs that were removed from the set out', async
     expect(s.songs!.find((x) => x.id === gone)!.excluded).toBe(true);
   });
 });
+
+test('with Clean songs only on, explicit songs stay off the cards', async () => {
+  const { useClean } = await import('../../app/cleanStore');
+  useClean.setState({ on: true });
+  const p = catPool(20);
+  p.songs = p.songs.map((s, i) => (i % 10 === 0 ? { ...s, explicit: true } : s));
+  await savePool(p);
+  render(<MemoryRouter initialEntries={['/designer?pool=p1']}><Designer /></MemoryRouter>);
+  expect(await screen.findByText('Clean songs only: 10 explicit songs left off these cards.')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Save cards' }));
+  await waitFor(async () => expect(await listCardSets()).toHaveLength(1));
+  const set = (await listCardSets())[0];
+  const explicitIds = new Set(p.songs.filter((s) => s.explicit).map((s) => s.id));
+  expect(set.cards.some((c) => c.cells.some((x) => x.kind === 'song' && explicitIds.has(x.songId)))).toBe(false);
+  useClean.setState({ on: false });
+});

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useClean } from '../../app/cleanStore';
 import { useSpotify } from '../../app/spotifyStore';
 import { DEFAULT_CLIP } from '../../core/clip';
 import { download } from '../../core/io';
@@ -13,6 +14,8 @@ import { LiveSection } from '../components/LiveSection';
 import { ThemeSection } from '../components/ThemeSection';
 
 export default function Settings() {
+  const cleanOn = useClean((x) => x.on);
+  const setClean = useClean((x) => x.set);
   const sp = useSpotify();
   const [clientId, setClientId] = useState(sp.clientId);
   const [clip, setClip] = useState<ClipSettings>(DEFAULT_CLIP);
@@ -76,6 +79,16 @@ export default function Settings() {
               </ol>
             </details>
           </div>
+        </Section>
+
+        <Section title="Clean songs only" aside={cleanOn ? <span className="chip text-ok">On</span> : <span className="chip text-dim">Off</span>}>
+          <label className="flex items-start gap-3">
+            <input type="checkbox" className="mt-1" checked={cleanOn} onChange={(e) => void setClean(e.target.checked)} aria-label="Clean songs only" />
+            <span className="text-sm">
+              <strong>Skip songs with explicit lyrics</strong> — good for work events and family parties.
+              <span className="mt-1 block text-dim">Searches, instant playlists and quick games skip songs Spotify marks explicit (and pick the clean version of hand-picked songs). Explicit songs already in a playlist are marked <strong className="text-deck-b">E</strong> and left out of new cards — tick “Use” on one in the playlist to keep it anyway. Cards you already made and games already started don’t change.</span>
+            </span>
+          </label>
         </Section>
 
         <Section title="Even volume">

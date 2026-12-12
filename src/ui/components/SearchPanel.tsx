@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useClean } from '../../app/cleanStore';
 import { useOnline } from '../../app/online';
 import { useSpotify } from '../../app/spotifyStore';
 import { presetQueries, type Preset } from '../../core/presets';
@@ -34,7 +35,7 @@ export function SearchPanel({ inPool, onAdd, onAddMany, onPreset }: {
     setErr(null);
     try {
       const seen = more && paging ? paging.seen : new Set<string>();
-      const r = await collect(api, queries, BATCH, more && paging ? paging.offsets : undefined, seen);
+      const r = await collect(api, queries, BATCH, more && paging ? paging.offsets : undefined, seen, { clean: useClean.getState().on });
       setPaging({ queries, offsets: r.offsets, done: r.done, seen });
       setQuery(label);
       if (!more) setTotal(r.total);
@@ -51,7 +52,7 @@ export function SearchPanel({ inPool, onAdd, onAddMany, onPreset }: {
     setErr(null);
     try {
       const seen = more && paging ? paging.seen : new Set<string>();
-      const r = await collectCurated(api, lines, 25, more && paging?.curated ? paging.curated.next : 0, seen);
+      const r = await collectCurated(api, lines, 25, more && paging?.curated ? paging.curated.next : 0, seen, { clean: useClean.getState().on });
       setPaging({ queries: [], offsets: [], done: r.done, seen, curated: { lines, next: r.next } });
       setQuery(label);
       if (!more) setTotal(lines.length);

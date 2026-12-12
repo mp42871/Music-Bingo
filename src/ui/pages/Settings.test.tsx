@@ -80,3 +80,10 @@ test('the app theme can be changed in Settings', async () => {
   expect(document.documentElement.dataset.theme).toBe('groovy60s');
   expect(screen.getByRole('radio', { name: '60s Groovy' })).toHaveAttribute('aria-checked', 'true');
 });
+
+test('Clean songs only can be turned on in Settings', async () => {
+  render(<MemoryRouter><Settings /></MemoryRouter>);
+  await userEvent.click(await screen.findByRole('checkbox', { name: 'Clean songs only' }));
+  await waitFor(async () => expect(await repo.getSetting('cleanOnly', false)).toBe(true));
+  (await import('../../app/cleanStore')).useClean.setState({ on: false });
+});

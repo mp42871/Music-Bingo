@@ -11,7 +11,7 @@ const PAGE = 10; // Spotify's maximum per search request for apps like this (Feb
  */
 export async function collect(
   api: Pick<SpotifyApi, 'searchTracks'>, queries: string[], want: number,
-  offsets: number[] = queries.map(() => 0), seen: Set<string> = new Set(),
+  offsets: number[] = queries.map(() => 0), seen: Set<string> = new Set(), opts: { clean?: boolean } = {},
 ): Promise<{ songs: Song[]; offsets: number[]; done: boolean; total: number }> {
   const offs = [...offsets];
   const finished = queries.map(() => false);
@@ -35,6 +35,7 @@ export async function collect(
       for (const s of r.songs) {
         const k = songKey(s);
         if (seen.has(s.id) || seen.has(k)) continue;
+        if (opts.clean && s.explicit) continue; // Clean songs only
         seen.add(s.id); seen.add(k);
         songs.push(s);
         if (songs.length >= want) break;

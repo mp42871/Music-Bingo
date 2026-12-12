@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useClean } from '../../app/cleanStore';
+import { leaveOutExplicit } from '../../core/clean';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useSpotify } from '../../app/spotifyStore';
 import { download, exportPoolCsv, exportPoolJson, mergeSongs } from '../../core/io';
@@ -47,14 +49,38 @@ export default function PoolEditor() {
   useEffect(() => { getPool(id!).then((p) => (p ? setPool(p) : setMissing(true))); }, [id]);
   useEffect(() => () => usePreview.getState().stop(), []); // leaving the page stops any preview
 
+  const clean = useClean((s) => s.on);
+  const [leftOut, setLeftOut] = useState(0);
   const update = useCallback((fn: (p: Pool) => Pool) => {
     setPool((prev) => {
       if (!prev) return prev;
-      const next = { ...fn(prev), updatedAt: Date.now() };
+      let next = { ...fn(prev), updatedAt: Date.now() };
+      // Clean songs only: explicit songs that come in are left out (tick Use to keep one anyway).
+      if (useClean.getState().on) {
+        const r = leaveOutExplicit(next.songs);
+        if (r.leftOut) { next = { ...next, songs: r.songs }; setLeftOut((n) => n + r.leftOut); }
+      }
       void savePool(next);
       return next;
     });
   }, []);
+
+  // Clean songs only: songs saved before the app recorded Spotify's explicit flag get checked once.
+  const unknown = useMemo(() => pool?.songs.filter((s) => s.explicit === undefined && s.uri.startsWith('spotify:track:')).map((s) => s.id) ?? [], [pool]);
+  const connected = useSpotify((s) => s.connected);
+  useEffect(() => {
+    if (!clean || !unknown.length || !online || !connected) return;
+    let alive = true;
+    api.explicitInfo(unknown).then((info) => {
+      if (!alive || !info.size) return;
+      update((p) => ({ ...p, songs: p.songs.map((s) => (info.has(s.id) ? { ...s, explicit: info.get(s.id)! } : s)) }));
+    }).catch(() => {});
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clean, unknown.join(), online, connected]);
+  // Turning the setting on (or opening a playlist with it on) leaves out explicit songs already here.
+  useEffect(() => { if (clean && pool && leaveOutExplicit(pool.songs).leftOut) update((p) => p); }, [clean, pool?.id, pool && leaveOutExplicit(pool.songs).leftOut]); // eslint-disable-line react-hooks/exhaustive-deps
+  const explicitInUse = pool?.songs.filter((s) => s.explicit && !s.excluded).length ?? 0;
 
   const flash = (m: string) => { setNote(m); setTimeout(() => setNote(null), 3500); };
   const ensureCat = (p: Pool, c: string) => (c && !p.categories.includes(c) ? [...p.categories, c] : p.categories);
@@ -131,6 +157,17 @@ export default function PoolEditor() {
         </div>
       </div>
       {note && <p role="status" className="mb-4 rounded-lg border border-deck-a/40 bg-deck-a/10 px-3 py-2">{note}</p>}
+      {clean && leftOut > 0 && (
+        <p role="status" className="mb-4 rounded-lg border border-ok/40 bg-ok/10 px-3 py-2">
+          Clean songs only: {leftOut} explicit song{leftOut === 1 ? ' was' : 's were'} left out (marked <strong>E</strong>). Tick “Use” on one to keep it anyway.
+        </p>
+      )}
+      {!clean && explicitInUse > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-rail px-3 py-2 text-sm">
+          <span className="flex-1">{explicitInUse} song{explicitInUse === 1 ? ' is' : 's are'} marked explicit (<strong>E</strong>).</span>
+          <button type="button" className="btn text-sm" onClick={() => update((p) => ({ ...p, songs: p.songs.map((s) => (s.explicit ? { ...s, excluded: true } : s)) }))}>Leave out explicit songs</button>
+        </div>
+      )}
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
         <section className="panel h-fit p-4 lg:sticky lg:top-20">

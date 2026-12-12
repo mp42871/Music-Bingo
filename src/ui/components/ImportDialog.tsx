@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useClean } from '../../app/cleanStore';
 import { useOnline } from '../../app/online';
 import { useSpotify } from '../../app/spotifyStore';
 import { importPoolJson, parseSongLines } from '../../core/io';
@@ -38,7 +39,7 @@ export function ImportDialog({ currentPoolId, onImport, onClose }: {
     if (!online) return setErr('You’re offline — looking up songs on Spotify needs internet. Bingo playlist (.json) files still import.');
     if (!connected) return setErr('Connect Spotify in Settings to look up songs.');
     setProgress({ done: 0, total: lines.length });
-    const r = await matchLines(api, lines, (done) => setProgress({ done, total: lines.length }));
+    const r = await matchLines(api, lines, (done) => setProgress({ done, total: lines.length }), { clean: useClean.getState().on });
     setProgress(null);
     setReview(r);
   };

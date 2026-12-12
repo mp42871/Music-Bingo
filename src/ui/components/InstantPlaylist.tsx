@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useClean } from '../../app/cleanStore';
 import { useSpotify } from '../../app/spotifyStore';
 import { PRESETS, presetQueries, presetSize, type Preset } from '../../core/presets';
 import { uid } from '../../core/rng';
@@ -42,8 +43,8 @@ export function InstantPlaylist({ onDone, onClose }: { onDone(p: Pool): void; on
         setBusy(`Finding ${p.name} songs (${i + 1} of ${chosen.length})…`);
         const want = Math.min(target.get(p.id)!, size - songs.length);
         const r = p.songs
-          ? await collectCurated(api, shuffle(parseCurated(p.songs), Math.random), want, 0, seen)
-          : await collect(api, presetQueries(p), want, undefined, seen);
+          ? await collectCurated(api, shuffle(parseCurated(p.songs), Math.random), want, 0, seen, { clean: useClean.getState().on })
+          : await collect(api, presetQueries(p), want, undefined, seen, { clean: useClean.getState().on });
         songs.push(...r.songs.map((s) => ({ ...s, categories: chosen.length > 1 ? [p.name] : [] })));
       }
     } catch (e) {

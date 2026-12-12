@@ -23,12 +23,14 @@ const artistMatches = (want: string, got: string) => {
 const cacheKey = (l: CuratedLine) => `curated:${l.artist}|${l.title}`.toLowerCase();
 
 /** Finds the studio version of one listed song on Spotify (remembered for next time). */
-export async function lookupSong(api: Pick<SpotifyApi, 'searchTracks'>, line: CuratedLine): Promise<Song | null> {
-  const cached = await getSetting<Song | null | undefined>(cacheKey(line), undefined);
+export async function lookupSong(api: Pick<SpotifyApi, 'searchTracks'>, line: CuratedLine, cleanOnly = false): Promise<Song | null> {
+  // Clean lookups are remembered separately: they need the explicit flag, and pick the clean version.
+  const key = cleanOnly ? `clean-${cacheKey(line)}` : cacheKey(line);
+  const cached = await getSetting<Song | null | undefined>(key, undefined);
   if (cached !== undefined) return cached;
   const want = normalizeTitle(line.title);
   const pick = (songs: Song[]) => {
-    const byArtist = songs.filter((s) => artistMatches(line.artist, s.artist));
+    const byArtist = songs.filter((s) => artistMatches(line.artist, s.artist) && !(cleanOnly && s.explicit));
     const clean = (s: Song) => !VERSION_NOISE.test(s.title) && !VERSION_NOISE.test(s.album);
     return byArtist.find((s) => normalizeTitle(s.title) === want && clean(s))
       ?? byArtist.find((s) => normalizeTitle(s.title) === want)
@@ -37,18 +39,19 @@ export async function lookupSong(api: Pick<SpotifyApi, 'searchTracks'>, line: Cu
   };
   let found = pick((await api.searchTracks(`track:"${line.title}" artist:"${line.artist}"`, 0, 10)).songs);
   if (!found) found = pick((await api.searchTracks(`${line.title} ${line.artist}`, 0, 10)).songs);
-  await setSetting(cacheKey(line), found);
+  await setSetting(key, found);
   return found;
 }
 
 /** Looks up listed songs in order from `start` until `want` new songs are found. */
 export async function collectCurated(
   api: Pick<SpotifyApi, 'searchTracks'>, lines: CuratedLine[], want: number, start = 0, seen: Set<string> = new Set(),
+  opts: { clean?: boolean } = {},
 ): Promise<{ songs: Song[]; next: number; done: boolean }> {
   const songs: Song[] = [];
   let i = start;
   for (; i < lines.length && songs.length < want; i++) {
-    const s = await lookupSong(api, lines[i]).catch(() => null);
+    const s = await lookupSong(api, lines[i], !!opts.clean).catch(() => null);
     if (!s || seen.has(s.id)) continue;
     seen.add(s.id);
     songs.push(s);

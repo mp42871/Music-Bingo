@@ -123,3 +123,33 @@ test('a playlist can be deleted from its own page (works on phones — no hover 
   await userEvent.click(screen.getByRole('button', { name: 'Delete playlist' }));
   await waitFor(async () => expect(await repo.getPool(emptyPool().id)).toBeUndefined());
 });
+
+describe('Clean songs only', () => {
+  afterEach(async () => { (await import('../../app/cleanStore')).useClean.setState({ on: false }); });
+
+  test('explicit songs show an E and can be left out in one click', async () => {
+    await renderEditor({ ...emptyPool(), songs: [song(1, { title: 'Clean One', explicit: false }), song(2, { title: 'Rude One', explicit: true })] });
+    expect(screen.getByTitle('Spotify marks this song explicit')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Leave out explicit songs' }));
+    await waitFor(async () => expect((await repo.getPool(emptyPool().id))!.songs.map((s) => !!s.excluded)).toEqual([false, true]));
+  });
+
+  test('with the setting on, explicit songs are left out by themselves — and can be kept on purpose', async () => {
+    (await import('../../app/cleanStore')).useClean.setState({ on: true });
+    await renderEditor({ ...emptyPool(), songs: [song(1, { title: 'Clean One', explicit: false }), song(2, { title: 'Rude One', explicit: true })] });
+    expect(await screen.findByText(/1 explicit song was left out/)).toBeInTheDocument();
+    await waitFor(async () => expect((await repo.getPool(emptyPool().id))!.songs[1].excluded).toBe(true));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Use Rude One' })); // keep it anyway
+    await waitFor(async () => expect((await repo.getPool(emptyPool().id))!.songs[1].excluded).toBe(false));
+  });
+
+  test('songs saved before the explicit flag existed are checked with Spotify', async () => {
+    (await import('../../app/cleanStore')).useClean.setState({ on: true });
+    useSpotify.setState({ api: { ...api, explicitInfo: vi.fn(async () => new Map([['s1', false], ['s2', true]])) } as never, connected: true });
+    await renderEditor({ ...emptyPool(), songs: [song(1, { title: 'Old One' }), song(2, { title: 'Old Rude' })] });
+    await waitFor(async () => {
+      const p = (await repo.getPool(emptyPool().id))!;
+      expect(p.songs.map((s) => [s.explicit, !!s.excluded])).toEqual([[false, false], [true, true]]);
+    });
+  });
+});

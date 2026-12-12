@@ -1,4 +1,5 @@
 import { generateCardSet } from '../core/cards';
+import { useClean } from '../app/cleanStore';
 import { DEFAULT_CLIP } from '../core/clip';
 import { makeCallOrder } from '../core/forecast';
 import { presetQueries, type Preset } from '../core/presets';
@@ -36,10 +37,10 @@ export async function buildQuickGame(
   onStep('Finding songs…');
   let songs: Song[];
   if (req.kind === 'preset' && req.preset.songs)
-    songs = (await collectCurated(api, shuffle(parseCurated(req.preset.songs), Math.random), opts.songs)).songs;
+    songs = (await collectCurated(api, shuffle(parseCurated(req.preset.songs), Math.random), opts.songs, 0, new Set(), { clean: useClean.getState().on })).songs;
   else {
     const queries = req.kind === 'preset' ? presetQueries(req.preset) : req.kind === 'artist' ? [`artist:"${req.name.replace(/"/g, '').trim()}"`] : [req.text.trim()];
-    songs = (await collect(api, queries, opts.songs)).songs;
+    songs = (await collect(api, queries, opts.songs, undefined, new Set(), { clean: useClean.getState().on })).songs;
   }
   songs = songs.map((s) => ({ ...s, categories: [] }));
   if (songs.length < needed(opts.size)) {

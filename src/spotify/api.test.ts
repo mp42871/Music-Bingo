@@ -87,3 +87,21 @@ describe('explaining Spotify errors', () => {
     expect(explainSpotifyError(500, undefined)).toBe('Spotify request failed (500).');
   });
 });
+
+test('trackToSong records whether Spotify marks a song explicit', () => {
+  expect(trackToSong({ ...track, explicit: true }).explicit).toBe(true);
+  expect(trackToSong({ ...track, explicit: false }).explicit).toBe(false);
+  expect(trackToSong(track).explicit).toBeUndefined();
+});
+
+test('explicitInfo asks for tracks in batches, and one at a time if batches are refused', async () => {
+  const f = vi.fn(async (url: string) => {
+    if (url.includes('/tracks?ids=')) return new Response(JSON.stringify({ error: { message: 'Forbidden' } }), { status: 403 });
+    const id = url.split('/tracks/')[1];
+    return new Response(JSON.stringify({ id, explicit: id === 'b' }), { status: 200 });
+  });
+  vi.stubGlobal('fetch', f);
+  const info = await new SpotifyApi(async () => 'tok').explicitInfo(['a', 'b']);
+  expect([...info]).toEqual([['a', false], ['b', true]]);
+  vi.unstubAllGlobals();
+});

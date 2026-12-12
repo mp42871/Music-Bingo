@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useClean } from '../../app/cleanStore';
+import { leaveOutExplicit } from '../../core/clean';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { generateCard, generateCardSet, PoolTooSmallError, validatePool } from '../../core/cards';
 import { decadesIn, tagDecades } from '../../core/decades';
@@ -72,7 +74,11 @@ export default function Designer() {
 
   const chosen = useMemo(() => poolIds.map((id) => pools.find((p) => p.id === id)).filter(Boolean) as Pool[], [poolIds, pools]);
   const combined = useMemo(() => (chosen.length ? combinePools(chosen) : undefined), [chosen]);
-  const pool = tagged && combined && tagged.id === combined.id ? tagged : combined;
+  const picked = tagged && combined && tagged.id === combined.id ? tagged : combined;
+  // Clean songs only: explicit songs stay off the cards unless the host chose to keep one in the playlist.
+  const clean = useClean((s) => s.on);
+  const cleaned = useMemo(() => (clean && picked ? leaveOutExplicit(picked.songs) : null), [clean, picked]);
+  const pool = useMemo(() => (picked && cleaned?.leftOut ? { ...picked, songs: cleaned.songs } : picked), [picked, cleaned]);
   const togglePool = (id: string) => { setTagged(null); setPoolIds((ids) => (ids.includes(id) ? (ids.length > 1 ? ids.filter((x) => x !== id) : ids) : [...ids, id])); };
   const perColumn = () => setLayout((l) => ({ ...l, headerMode: 'categories', columnCategories: Array.from({ length: l.size }, (_, i) => chosen[i % chosen.length].name) }));
   const songsById = useMemo(() => new Map(pool?.songs.map((s) => [s.id, s])), [pool]);
@@ -189,6 +195,7 @@ export default function Designer() {
       </PageHeader>
       {editing && <p className="mb-4 rounded-lg border border-deck-a/40 bg-deck-a/10 px-3 py-2 text-sm">Changing the layout of “{editing.name}”. Rebuilding replaces every card with the same numbers — reprint them all afterwards.</p>}
       {err && <p role="alert" className="mb-4 text-deck-b">{err}</p>}
+      {cleaned?.leftOut ? <p className="mb-4 rounded-lg border border-ok/40 bg-ok/10 px-3 py-2 text-sm">Clean songs only: {cleaned.leftOut} explicit song{cleaned.leftOut === 1 ? '' : 's'} left off these cards.</p> : null}
       {saved && <p role="status" className="mb-4 rounded-lg border border-ok/40 bg-ok/10 px-3 py-2 text-ok">{saved}</p>}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)]">
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">

@@ -55,3 +55,13 @@ test('a 2005–2015 game fills up even when each Spotify search only gives 5 son
   const r = await buildQuickGame(api, { kind: 'preset', preset: PRESETS.find((p) => p.id === '2005-2015')! }, { songs: 50, cards: 10, size: 5 });
   expect(r.pool.songs).toHaveLength(50);
 });
+
+test('with Clean songs only on, a quick game has no explicit songs', async () => {
+  const { useClean } = await import('../app/cleanStore');
+  useClean.setState({ on: true });
+  let i = 0;
+  const api = { searchTracks: vi.fn(async () => ({ total: 500, songs: Array.from({ length: 10 }, () => song(i++, { title: `Hit ${i}`, artist: `Band ${i}`, explicit: i % 3 === 0 })) })) };
+  const r = await buildQuickGame(api, { kind: 'artist', name: 'Anyone' }, { songs: 30, cards: 10, size: 5 });
+  expect(r.pool.songs.some((s) => s.explicit)).toBe(false);
+  useClean.setState({ on: false });
+});

@@ -72,3 +72,12 @@ test('a search that keeps sending the same songs is dropped instead of asked 200
   expect(r.songs).toHaveLength(2);
   expect(api.searchTracks.mock.calls.length).toBeLessThanOrEqual(3);
 });
+
+test('Clean songs only skips explicit songs', async () => {
+  const api = { searchTracks: vi.fn(async (_q: string, offset = 0) => ({
+    total: 40, songs: Array.from({ length: 10 }, (_, i) => song(offset + i, { title: `t${offset + i}`, explicit: (offset + i) % 2 === 0 })),
+  })) };
+  const r = await collect(api, ['x'], 10, undefined, new Set(), { clean: true });
+  expect(r.songs).toHaveLength(10);
+  expect(r.songs.every((s) => !s.explicit)).toBe(true);
+});

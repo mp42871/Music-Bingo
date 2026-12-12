@@ -32,6 +32,7 @@ export function trackToSong(t: any): Song {
     id: t.id, uri: t.uri, title: t.name, artist: (t.artists ?? []).map((a: any) => a.name).join(', '),
     album: t.album?.name ?? '', ...(Number.isNaN(year) ? {} : { year }), durationMs: t.duration_ms ?? 0,
     ...(art ? { artUrl: art } : {}), categories: [],
+    ...(typeof t.explicit === 'boolean' ? { explicit: t.explicit } : {}),
   };
 }
 
@@ -93,6 +94,26 @@ export class SpotifyApi {
     if (!id) throw new SpotifyError('That doesn’t look like a Spotify playlist link.');
     const p: any = await this.req(`/playlists/${id}?fields=id,name,images,tracks.total,items.total`);
     return { id: p.id ?? id, name: p.name ?? 'Spotify playlist', image: p.images?.[0]?.url, count: p.items?.total ?? p.tracks?.total ?? 0 };
+  }
+
+  /** Whether each track is explicit (for songs saved before the app recorded it). */
+  async explicitInfo(ids: string[]): Promise<Map<string, boolean>> {
+    const out = new Map<string, boolean>();
+    for (let i = 0; i < ids.length; i += 50) {
+      const chunk = ids.slice(i, i + 50);
+      try {
+        const r = await this.req<{ tracks: ({ id: string; explicit?: boolean } | null)[] }>(`/tracks?ids=${chunk.join(',')}`);
+        for (const t of r.tracks ?? []) if (t && typeof t.explicit === 'boolean') out.set(t.id, t.explicit);
+      } catch (e) {
+        if (!(e instanceof SpotifyError) || e.status === 401) throw e;
+        // Some Spotify apps can't ask for several tracks at once: ask one at a time.
+        for (const id of chunk) {
+          const t = await this.req<{ id: string; explicit?: boolean }>(`/tracks/${id}`).catch(() => null);
+          if (t && typeof t.explicit === 'boolean') out.set(id, t.explicit);
+        }
+      }
+    }
+    return out;
   }
 
   async playlistSongs(idOrUrl: string): Promise<Song[]> {
