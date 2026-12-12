@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { phoneUrl } from '../../core/phone';
 import { setPhoneDef } from '../../game/phoneLink';
 import { DEFAULT_STYLE } from '../../core/style';
@@ -15,6 +15,8 @@ const GRID = { 1: [1, 1], 2: [1, 2], 4: [2, 2], 6: [2, 3] } as const;
 export const MAX_QR_URL = 2500;
 
 export default function Print() {
+  const nav = useNavigate();
+  const location = useLocation();
   const { setId } = useParams();
   const [q, setQ] = useSearchParams();
   const mode = q.get('mode') ?? 'cards';
@@ -59,7 +61,8 @@ export default function Print() {
         .cut .slot[data-cut-below] { border-bottom: 1px dashed #999; }
       `}</style>
       <div className="no-print sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-rail bg-night px-4 py-3">
-        <Link to="/designer" className="btn">Back</Link>
+        {/* Back to wherever you came from (the card editor, the console…); a print tab opened on its own goes to Cards. */}
+        <button type="button" className="btn" onClick={() => (location.key !== 'default' ? nav(-1) : nav('/designer'))}>Back</button>
         <span className="mr-auto font-semibold">{set.name} · {only ? `${printCards.length} of ${set.cards.length} cards` : `${set.cards.length} cards`}</span>
         {tabs.map(([id, label]) => (
           <button key={id} type="button" className="chip" aria-pressed={mode === id} onClick={() => { q.set('mode', id); setQ(q); }}>{label}</button>

@@ -1,9 +1,11 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import Designer from './Designer';
 import { db } from '../../db/db';
-import { listCardSets, savePool } from '../../db/repo';
+import { listCardSets, saveCardSet, savePool } from '../../db/repo';
+import { generateCardSet } from '../../core/cards';
+import { layout } from '../../test/fixtures';
 import { catPool } from '../../test/fixtures';
 
 beforeEach(async () => { await Promise.all(db.tables.map((t) => t.clear())); });
@@ -108,4 +110,36 @@ test('with Clean songs only on, explicit songs stay off the cards', async () => 
   const explicitIds = new Set(p.songs.filter((s) => s.explicit).map((s) => s.id));
   expect(set.cards.some((c) => c.cells.some((x) => x.kind === 'song' && explicitIds.has(x.songId)))).toBe(false);
   useClean.setState({ on: false });
+});
+
+
+test('leaving “Change layout” through the Cards menu starts a fresh page instead of staying in edit mode', async () => {
+  await savePool(catPool());
+  await saveCardSet({ ...generateCardSet(catPool(), layout(), { seed: 3, count: 10, startNumber: 1 }).set, id: 'cs', name: 'Gala' });
+  render(<MemoryRouter initialEntries={['/designer?edit=cs']}><Link to="/designer">Cards</Link><Routes><Route path="/designer" element={<Designer />} /></Routes></MemoryRouter>);
+  await screen.findByRole('button', { name: 'Rebuild cards' });
+  await userEvent.click(screen.getByRole('link', { name: 'Cards' }));
+  expect(await screen.findByRole('button', { name: 'Save cards' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Rebuild cards' })).toBeNull();
+});
+
+test('new card sets get a clear name you can change, and never the same name twice', async () => {
+  await savePool(catPool());
+  render(<MemoryRouter initialEntries={['/designer?pool=p1']}><Designer /></MemoryRouter>);
+  const save = await screen.findByRole('button', { name: 'Save cards' });
+  await waitFor(() => expect(save).toBeEnabled());
+  expect(screen.getByLabelText('Card set name')).toHaveAttribute('placeholder', 'Test');
+  await userEvent.click(save);
+  await waitFor(async () => expect((await listCardSets()).map((s) => s.name)).toEqual(['Test']));
+  await waitFor(() => expect(screen.getByLabelText('Card set name')).toHaveAttribute('placeholder', 'Test (2)'));
+  await userEvent.type(screen.getByLabelText('Card set name'), 'Office party');
+  await userEvent.click(screen.getByRole('button', { name: 'Save cards' }));
+  await waitFor(async () => expect((await listCardSets()).map((s) => s.name).sort()).toEqual(['Office party', 'Test']));
+});
+
+test('unique set names', async () => {
+  const { uniqueSetName } = await import('./Designer');
+  expect(uniqueSetName('80s Hits', [])).toBe('80s Hits');
+  expect(uniqueSetName('80s Hits', ['80s Hits', '80s Hits (2)'])).toBe('80s Hits (3)');
+  expect(uniqueSetName('  ', [])).toBe('Bingo cards');
 });

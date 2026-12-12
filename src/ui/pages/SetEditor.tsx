@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { addCards, nextVersionName, swapSong, SwapError } from '../../core/cardEdit';
 import { cleanTitle } from '../../core/io';
 import { uid } from '../../core/rng';
@@ -20,6 +20,7 @@ const range = (ns: number[]) => {
 
 export default function SetEditor() {
   const { id } = useParams();
+  const nav = useNavigate();
   const [set, setSet] = useState<CardSet | null>(null);
   const [missing, setMissing] = useState(false);
   const [used, setUsed] = useState(false);
@@ -31,16 +32,33 @@ export default function SetEditor() {
   const [addMsg, setAddMsg] = useState<{ text: string; link?: string } | null>(null);
   const [target, setTarget] = useState('');
   const [replacement, setReplacement] = useState('');
-  const [swapMsg, setSwapMsg] = useState<{ text: string; link?: string; editLink?: string; poster?: string } | null>(null);
+  const [swapMsg, setSwapMsg] = useState<{ text: string; link?: string; poster?: string } | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
+    setUsedKnown(false);
     getCardSet(id!).then((s) => {
       if (!s) return setMissing(true);
       setSet(s); setName(s.name); setStyle({ ...DEFAULT_STYLE, ...s.style });
     });
     listGames().then((gs) => { setUsed(gs.some((g) => g.cardSetId === id)); setUsedKnown(true); });
   }, [id]);
+
+  // The name and look save by themselves (a moment after you stop changing them), so the preview,
+  // Print and every other page always agree. The squares on the cards never change here.
+  useEffect(() => {
+    if (!set) return;
+    const nextName = name.trim() || set.name;
+    if (nextName === set.name && JSON.stringify(style) === JSON.stringify({ ...DEFAULT_STYLE, ...set.style })) return;
+    const t = setTimeout(async () => {
+      const fresh = (await getCardSet(set.id)) ?? set; // keep cards added or swapped meanwhile
+      const next = { ...fresh, name: nextName, style };
+      await saveCardSet(next);
+      setSet(next);
+      setLookMsg('Saved ✓ — the squares on every card are unchanged; reprint whenever you like.');
+    }, 500);
+    return () => clearTimeout(t);
+  }, [name, style, set]);
 
   const songs = useMemo(() => new Map(set?.songs?.map((s) => [s.id, s])), [set]);
   const artistMode = set?.layout.cellContent === 'artistBingo';
@@ -65,13 +83,6 @@ export default function SetEditor() {
   if (missing) return <main className="mx-auto max-w-5xl px-4 py-6">That card set doesn’t exist. <Link className="text-deck-a underline" to="/designer">Back to cards</Link></main>;
   if (!set) return <main className="mx-auto max-w-5xl px-4 py-6 text-dim">Loading…</main>;
 
-  const saveLook = async () => {
-    const next = { ...set, name: name.trim() || set.name, style };
-    await saveCardSet(next);
-    setSet(next);
-    setLookMsg('Saved. The squares on every card are unchanged — reprint whenever you like.');
-  };
-
   const doAdd = async () => {
     setErr(null);
     const r = addCards(set, more);
@@ -95,12 +106,12 @@ export default function SetEditor() {
         saved = { ...r.set, id: uid(), name: nextVersionName(set.name, names), createdAt: Date.now() };
       }
       await saveCardSet(saved);
-      if (!used) setSet(saved);
+      // A set used in a game is never changed: carry on editing the new version, so a second swap builds on the first.
+      if (used) nav(`/sets/${saved.id}`, { replace: true }); else setSet(saved);
       const what = replace ? `“${label}” was replaced` : `“${label}” is off the cards`;
       setSwapMsg({
-        text: `${what} — ${r.changed.length} card${r.changed.length === 1 ? '' : 's'} changed${used ? `, saved as a new set “${saved.name}”` : ''}.`,
+        text: `${what} — ${r.changed.length} card${r.changed.length === 1 ? '' : 's'} changed${used ? `, saved as a new set “${saved.name}” (you’re now editing it)` : ''}.`,
         link: `/print/${saved.id}?cards=${range(r.changed)}`,
-        editLink: used ? `/sets/${saved.id}` : undefined,
         poster: `/print/${saved.id}?mode=poster`,
       });
       setTarget('');
@@ -130,10 +141,7 @@ export default function SetEditor() {
           <Section title="Name and look">
             <div className="mb-4"><Field label="Set name"><input aria-label="Set name" value={name} onChange={(e) => setName(e.target.value)} /></Field></div>
             <StyleControls style={style} onChange={setStyle} layout={set.layout} />
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <button type="button" className="btn btn-a" onClick={saveLook}>Save look</button>
-              {lookMsg && <span role="status" className="text-sm text-ok">{lookMsg}</span>}
-            </div>
+            <p role="status" className={`mt-4 text-sm ${lookMsg ? 'text-ok' : 'text-dim'}`}>{lookMsg ?? 'Changes to the name and look save automatically.'}</p>
           </Section>
 
           <Section title="Add more cards">
@@ -170,7 +178,6 @@ export default function SetEditor() {
             {swapMsg && (
               <p role="status" className="mt-3 text-sm">{swapMsg.text}{' '}
                 {swapMsg.link && <Link to={swapMsg.link} className="text-deck-a underline">Print only changed cards</Link>}
-                {swapMsg.editLink && <> · <Link to={swapMsg.editLink} className="text-deck-a underline">Edit the new set</Link></>}
                 {swapMsg.poster && <span className="mt-1 block text-dim">Phone cards change too — if you printed the phone-card QR poster, <Link to={swapMsg.poster} className="text-deck-a underline">Reprint the phone QR poster</Link>.</span>}
               </p>
             )}

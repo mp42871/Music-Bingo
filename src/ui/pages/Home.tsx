@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { DEFAULT_CLIP } from '../../core/clip';
-import { makeCallOrder, tuneCallOrder } from '../../core/forecast';
-import { masksFor, PATTERNS } from '../../core/patterns';
+import { makeCallOrder } from '../../core/forecast';
+import { PATTERNS } from '../../core/patterns';
 import { randomSeed, uid } from '../../core/rng';
 import type { CardSet, ClipSettings, Game, Song } from '../../core/types';
 import { getSetting, listCardSets, listGames, saveGame } from '../../db/repo';
@@ -29,10 +29,9 @@ export default function Home() {
   const [pattern, setPattern] = useState('line');
   const [mask, setMask] = useState<number[]>([]);
   const [tune, setTune] = useState(false);
-  const [win, setWin] = useState({ min: 12, max: 20 });
+  const [aim, setAim] = useState(15);
   const [clip, setClip] = useState<ClipSettings>(DEFAULT_CLIP);
   const [showClip, setShowClip] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
   const [quick, setQuick] = useState(false);
   const [fileIds, setFileIds] = useState<Set<string>>(new Set());
   const online = useOnline();
@@ -49,20 +48,16 @@ export default function Home() {
   useEffect(() => { if (set) liveSongsFor(set).then(setLiveSongs).catch(() => setLiveSongs(undefined)); }, [set]);
   const songCount = set?.songs?.length ?? 0;
   const size = set?.layout.size ?? 5;
-  const byId = useMemo(() => new Map(set?.songs?.map((s) => [s.id, s])), [set]);
 
   const start = () => {
     if (!set?.songs) return;
     const pool = { id: set.poolId, name: set.name, songs: set.songs, categories: [...new Set(set.songs.flatMap((s) => s.categories))], createdAt: set.createdAt, updatedAt: set.createdAt };
-    let order = makeCallOrder(pool, randomSeed());
-    if (tune) {
-      const t = tuneCallOrder(pool, set.cards, masksFor(pattern, size, pattern === 'custom' ? mask : undefined), byId, win, randomSeed());
-      order = t.order;
-      if (!t.hit) setNote(`Couldn’t land exactly in that window — closest first bingo is at song ${t.forecast.firstWinCall}.`);
-    }
+    const order = makeCallOrder(pool, randomSeed());
+    // The DJ console arranges the songs for the first-bingo target (its Game plan), counting the cards in play.
     const game: Game = {
       id: uid(), name, createdAt: Date.now(), pool, cardSetId: set.id, settings: clip, callOrder: order, calls: [],
       rounds: [{ patternId: pattern, customMask: pattern === 'custom' ? mask : undefined, winners: [], startCall: 0 }], status: 'setup',
+      ...(tune && aim > 0 ? { firstBingoAt: aim } : {}),
     };
     void saveGame(game).then(() => nav(`/console/${game.id}`));
   };
@@ -143,10 +138,9 @@ export default function Home() {
               <PatternPicker size={size} patternId={pattern} mask={mask} onMask={setMask} />
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <label className="flex items-center gap-2"><input type="checkbox" checked={tune} onChange={(e) => setTune(e.target.checked)} /> Aim for the first bingo between songs</label>
-              <NumberInput aria-label="Earliest first bingo" value={win.min} min={1} max={songCount || 999} onChange={(n) => setWin({ ...win, min: n })} />
-              <span className="text-dim">and</span>
-              <NumberInput aria-label="Latest first bingo" value={win.max} min={1} max={songCount || 999} onChange={(n) => setWin({ ...win, max: n })} />
+              <label className="flex items-center gap-2"><input type="checkbox" checked={tune} onChange={(e) => setTune(e.target.checked)} /> Aim for the first bingo around song</label>
+              <NumberInput aria-label="First bingo around song" value={aim} min={1} max={songCount || 999} onChange={setAim} />
+              <span className="text-xs text-dim">You can change this, and say which paper cards are handed out, in the DJ screen’s Game plan.</span>
             </div>
             <div>
               <button type="button" className="text-sm text-dim underline" onClick={() => setShowClip(!showClip)} aria-expanded={showClip}>Clip and break settings ({clip.clipSec}s clips, {clip.gapSec}s breaks)</button>
@@ -158,7 +152,6 @@ export default function Home() {
                 <p className="mt-1 text-xs text-dim">Link music files from the playlist’s “Link music files” button — games pick up new links automatically.</p>
               </div>
             )}
-            {note && <p className="text-peak">{note}</p>}
             <div><button type="button" className="btn btn-b px-6 py-3 text-lg" disabled={!set?.songs} onClick={start}>Open the DJ console</button></div>
           </div>
         )}

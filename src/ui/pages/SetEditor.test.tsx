@@ -28,7 +28,7 @@ test('saving the look renames and restyles without touching the cards', async ()
   await userEvent.type(name, 'Gala Night');
   await userEvent.clear(screen.getByLabelText('Title'));
   await userEvent.type(screen.getByLabelText('Title'), 'Charity Bingo');
-  await userEvent.click(screen.getByRole('button', { name: 'Save look' }));
+  // no Save button needed: it saves a moment after you stop typing
   await waitFor(async () => {
     const s = (await getCardSet('cs'))!;
     expect(s.name).toBe('Gala Night');
@@ -152,4 +152,52 @@ test('the look settings have Card number and QR code switches', async () => {
   await userEvent.click(num);
   expect(await screen.findByText(/Without card numbers you can’t check a claim by number/)).toBeInTheDocument();
   expect(screen.getByRole('checkbox', { name: 'QR code' })).toBeChecked();
+});
+
+
+test('changing the look is saved by itself, so Print shows what the preview shows', async () => {
+  await saveCardSet(base());
+  open();
+  await userEvent.clear(await screen.findByLabelText('Title'));
+  await userEvent.type(screen.getByLabelText('Title'), 'Spring Fling');
+  expect(await screen.findByText(/Saved ✓/, undefined, { timeout: 3000 })).toBeInTheDocument();
+  expect((await getCardSet('cs'))!.style!.title).toBe('Spring Fling');
+});
+
+test('swapping songs on a set used in a game moves you to the new version, so a second swap builds on the first', async () => {
+  const set = base();
+  await saveCardSet(set);
+  await saveGame({ id: 'g', name: 'G', createdAt: 1, pool: catPool(), cardSetId: 'cs', settings: DEFAULT_CLIP, callOrder: [], calls: [], rounds: [], status: 'finished' });
+  render(
+    <MemoryRouter initialEntries={['/sets/cs']}>
+      <Routes><Route path="/sets/:id" element={<SetEditor />} /></Routes>
+    </MemoryRouter>,
+  );
+  const pick = async () => {
+    const sel = await screen.findByLabelText('Song to swap');
+    await waitFor(() => expect(sel.querySelectorAll('option').length).toBeGreaterThan(2));
+    const opt = sel.querySelectorAll('option')[1] as HTMLOptionElement;
+    await userEvent.selectOptions(sel, opt.value);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Remove from cards' })).toBeEnabled());
+    await userEvent.click(screen.getByRole('button', { name: 'Remove from cards' }));
+    return opt.value;
+  };
+  const first = await pick();
+  expect(await screen.findByText(/saved as a new set “Gala v2” \(you’re now editing it\)/)).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByText(/^Gala v2 ·/)).toBeInTheDocument());
+  const second = await pick();
+  await waitFor(async () => expect((await listCardSets()).map((s) => s.name).sort()).toEqual(['Gala', 'Gala v2']));
+  const v2 = (await listCardSets()).find((s) => s.name === 'Gala v2')!;
+  const onCards = new Set(v2.cards.flatMap((c) => c.cells.flatMap((x) => (x.kind === 'song' ? [x.songId] : []))));
+  expect(onCards.has(first)).toBe(false); // the first swap is still there
+  expect(onCards.has(second)).toBe(false);
+  expect((await getCardSet('cs'))!.cards).toEqual(set.cards); // the played set never changes
+});
+
+test('Back on the print page returns to where you came from', async () => {
+  await saveCardSet(base());
+  open();
+  await userEvent.click(await screen.findByRole('link', { name: 'Print all' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Back' }));
+  expect(await screen.findByLabelText('Set name')).toBeInTheDocument(); // back on the card editor, not the designer
 });

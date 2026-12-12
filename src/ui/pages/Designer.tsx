@@ -32,7 +32,20 @@ const CONTENT: { id: CellContent; label: string }[] = [
   { id: 'both', label: 'Title + artist' }, { id: 'artistBingo', label: 'Artist bingo (any song by them counts)' },
 ];
 
+/** Opening the menu's Cards link while changing a set's layout must start a fresh page, not keep editing. */
 export default function Designer() {
+  const [params] = useSearchParams();
+  return <DesignerPage key={params.get('edit') ?? 'new'} />;
+}
+
+/** "80s Hits", then "80s Hits (2)", "80s Hits (3)"… so saved sets are easy to tell apart. */
+export function uniqueSetName(base: string, existing: string[]): string {
+  const b = base.trim() || 'Bingo cards';
+  if (!existing.includes(b)) return b;
+  for (let n = 2; ; n++) if (!existing.includes(`${b} (${n})`)) return `${b} (${n})`;
+}
+
+function DesignerPage() {
   const [params] = useSearchParams();
   const nav = useNavigate();
   const [pools, setPools] = useState<Pool[]>([]);
@@ -92,7 +105,8 @@ export default function Designer() {
       const theme = l.themeCategory && pool.categories.includes(l.themeCategory) ? l.themeCategory : '';
       // A playlist without categories can only make letter-header cards.
       const headerMode = pool.categories.length === 0 ? 'letters' : l.headerMode;
-      return { ...l, columnCategories: cats, themeCategory: theme, themeLabel: pool.name, headerMode };
+      // A set being edited keeps its banner text (e.g. a quick game's "90s Bingo").
+      return { ...l, columnCategories: cats, themeCategory: theme, themeLabel: editId && l.themeLabel ? l.themeLabel : pool.name, headerMode };
     });
   }, [pool, layout.size, layout.headerMode]);
 
@@ -122,12 +136,15 @@ export default function Designer() {
   };
 
   const [saved, setSaved] = useState<string | null>(null);
+  const [setName, setSetName] = useState('');
+  const defaultName = pool ? uniqueSetName(pool.name, sets.map((s) => s.name)) : '';
   const generate = async (thenPrint = true) => {
     if (!pool) return;
     setErr(null);
     setSaved(null);
     try {
-      const res = generateCardSet(pool, layout, { seed, count, startNumber, name: `${style.title || pool.name} · ${pool.name}` });
+      const name = setName.trim() ? uniqueSetName(setName, sets.map((s) => s.name)) : defaultName;
+      const res = generateCardSet(pool, layout, { seed, count, startNumber, name });
       const cs: CardSet = { ...res.set, style, ...(chosen.length > 1 ? { poolIds: chosen.map((p) => p.id) } : {}) };
       await saveCardSet(cs);
       await setSetting('printStyle', style);
@@ -137,7 +154,8 @@ export default function Designer() {
       else {
         setSets(await listCardSets());
         setSeed(randomSeed()); // the next save makes a different set
-        setSaved(`Saved ${cs.cards.length} cards as “${cs.name}”. Print them any time from Saved card sets.`);
+        setSetName('');
+        setSaved(`Saved ${cs.cards.length} cards as “${cs.name}”. Print or edit them any time from Saved card sets.`);
       }
     } catch (e) {
       setErr(e instanceof PoolTooSmallError ? e.message : String(e));
@@ -296,6 +314,11 @@ export default function Designer() {
           </Section>
 
           <Section title="How many">
+            {!editing && (
+              <div className="mb-4"><Field label="Card set name" hint="How this set appears in Saved card sets and when you start a game.">
+                <input aria-label="Card set name" value={setName} onChange={(e) => setSetName(e.target.value)} placeholder={defaultName} />
+              </Field></div>
+            )}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <Field label="Number of cards"><NumberInput value={count} min={1} max={4999 - startNumber + 1} onChange={setCount} className="w-full" /></Field>
               <Field label="First card number"><NumberInput value={startNumber} min={1} max={4999} onChange={setStartNumber} className="w-full" /></Field>

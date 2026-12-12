@@ -44,3 +44,16 @@ test('without a Spotify Client ID, home points to setup', async () => {
   expect(await screen.findByText(/connect your own Spotify/i)).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Set up Spotify' })).toHaveAttribute('href', '/settings');
 });
+
+test('aiming for the first bingo when starting a game hands the target to the DJ screen’s Game plan', async () => {
+  const { generateCardSet } = await import('../../core/cards');
+  const { layout } = await import('../../test/fixtures');
+  await repo.saveCardSet({ ...generateCardSet(catPool(), layout(), { seed: 2, count: 20, startNumber: 1 }).set, id: 'cs', name: 'Gala' });
+  render(<MemoryRouter><Home /></MemoryRouter>);
+  await userEvent.click(await screen.findByRole('checkbox', { name: /Aim for the first bingo around song/ }));
+  const n = screen.getByLabelText('First bingo around song');
+  await userEvent.clear(n);
+  await userEvent.type(n, '18');
+  await userEvent.click(screen.getByRole('button', { name: 'Open the DJ console' }));
+  await waitFor(async () => expect((await repo.listGames())[0]?.firstBingoAt).toBe(18));
+});
