@@ -75,7 +75,7 @@ export default function Print() {
             {page.map((card, ci) => (
               // Cut lines only between cards, never along the paper's edge.
               <div key={card.number} className="slot" data-cut-right={ci % cols < cols - 1 && ci + 1 < page.length ? '' : undefined} data-cut-below={ci + cols < page.length ? '' : undefined}>
-                <CardGrid card={card} layout={set.layout} songsById={byId} style={style} showQr />
+                <CardGrid card={card} layout={set.layout} songsById={byId} style={style} showQr={!style.hideQr} hideNumber={style.hideNumber} />
               </div>
             ))}
           </div>

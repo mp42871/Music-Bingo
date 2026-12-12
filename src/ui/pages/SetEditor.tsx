@@ -183,7 +183,7 @@ export default function SetEditor() {
         </div>
         <div className="panel h-fit p-4 lg:sticky lg:top-20">
           <div className="mb-3 flex items-center justify-between"><h2 className="font-bold">Preview</h2><span className="text-sm text-dim">card {cardNo(first.number)}</span></div>
-          <div className="mx-auto aspect-[8.5/11] max-h-[70vh] w-full"><CardGrid card={first} layout={set.layout} songsById={songs} style={style} /></div>
+          <div className="mx-auto aspect-[8.5/11] max-h-[70vh] w-full"><CardGrid card={first} layout={set.layout} songsById={songs} style={style} showQr={!style.hideQr} hideNumber={style.hideNumber} /></div>
         </div>
       </div>
     </main>

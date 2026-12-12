@@ -127,3 +127,29 @@ test('cut lines run only between cards, never along the paper edge', async () =>
   // page 1: 2×2 full; page 2: three cards (top row full, one below-left)
   expect(lines).toEqual(['RB', '-B', 'R-', '--', 'RB', '--', '--']);
 });
+
+test('printed cards can leave off the card number and the QR code', async () => {
+  await saveCardSet({ ...base(), style: { ...DEFAULT_STYLE, hideNumber: true, hideQr: true } });
+  render(<MemoryRouter initialEntries={['/print/cs?cards=1-2']}><Routes><Route path="/print/:setId" element={<Print />} /></Routes></MemoryRouter>);
+  await screen.findByText(/Gala/);
+  expect(document.querySelectorAll('.bc-num')).toHaveLength(0);
+  expect(document.querySelectorAll('.bc-qr')).toHaveLength(0);
+});
+
+test('by default printed cards show the number and QR code', async () => {
+  await saveCardSet(base());
+  render(<MemoryRouter initialEntries={['/print/cs?cards=1-2']}><Routes><Route path="/print/:setId" element={<Print />} /></Routes></MemoryRouter>);
+  await screen.findByText(/Gala/);
+  expect(document.querySelectorAll('.bc-num')).toHaveLength(2);
+  await waitFor(() => expect(document.querySelectorAll('.bc-qr')).toHaveLength(2));
+});
+
+test('the look settings have Card number and QR code switches', async () => {
+  await saveCardSet(base());
+  open();
+  const num = await screen.findByRole('checkbox', { name: 'Card number' });
+  expect(num).toBeChecked();
+  await userEvent.click(num);
+  expect(await screen.findByText(/Without card numbers you can’t check a claim by number/)).toBeInTheDocument();
+  expect(screen.getByRole('checkbox', { name: 'QR code' })).toBeChecked();
+});

@@ -322,7 +322,7 @@ export default function Designer() {
           <div className="panel p-4">
             <div className="mb-3 flex items-center justify-between"><h2 className="font-bold">Preview</h2><span className="text-sm text-dim">card {cardNo(startNumber)}</span></div>
             {preview && pool
-              ? <div className="mx-auto aspect-[8.5/11] max-h-[70vh] w-full"><CardGrid card={preview} layout={layout} songsById={songsById} style={style} /></div>
+              ? <div className="mx-auto aspect-[8.5/11] max-h-[70vh] w-full"><CardGrid card={preview} layout={layout} songsById={songsById} style={style} showQr={!style.hideQr} hideNumber={style.hideNumber} /></div>
               : <p className="py-16 text-center text-dim">Fix the layout warnings to see a card.</p>}
           </div>
           {sets.length > 0 && (

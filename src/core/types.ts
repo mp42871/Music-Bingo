@@ -66,6 +66,10 @@ export interface PrintStyle {
   paper: 'letter' | 'a4'; perPage: 1 | 2 | 4 | 6;
   title: string; subtitle: string; logoDataUrl?: string; cutLines: boolean;
   showArt: boolean; bonusCorners: boolean; mysteryColumn: number | null;
+  /** Leave the card number off printed cards. */
+  hideNumber?: boolean;
+  /** Leave the small QR code (card number) off printed cards. */
+  hideQr?: boolean;
 }
 export interface Game {
   id: string; name: string; createdAt: number; pool: Pool; cardSetId: string;

@@ -60,6 +60,8 @@ export function StyleControls({ style, onChange, layout }: { style: PrintStyle; 
       <label className="flex items-center gap-2"><input type="checkbox" checked={style.inkSaver} onChange={(e) => st('inkSaver', e.target.checked)} /> Ink saver (white background)</label>
       <label className="flex items-center gap-2"><input type="checkbox" checked={style.cutLines} onChange={(e) => st('cutLines', e.target.checked)} /> Cut lines</label>
       <label className="flex items-center gap-2"><input type="checkbox" checked={style.showArt} onChange={(e) => st('showArt', e.target.checked)} /> Album art squares</label>
+      <label className="flex items-center gap-2"><input type="checkbox" checked={!style.hideNumber} onChange={(e) => st('hideNumber', !e.target.checked)} /> Card number</label>
+      <label className="flex items-center gap-2"><input type="checkbox" checked={!style.hideQr} onChange={(e) => st('hideQr', !e.target.checked)} /> QR code</label>
       <label className="flex items-center gap-2"><input type="checkbox" checked={style.bonusCorners} onChange={(e) => st('bonusCorners', e.target.checked)} /> Bonus corners ★</label>
       <label className="flex items-center gap-2">
         <input type="checkbox" checked={style.mysteryColumn !== null} disabled={layout.headerMode !== 'categories'}
@@ -71,6 +73,9 @@ export function StyleControls({ style, onChange, layout }: { style: PrintStyle; 
         )}
       </label>
     </div>
+    {style.hideNumber && (
+      <p className="mt-2 text-sm text-peak">Without card numbers you can’t check a claim by number, and players can’t open their paper card on a phone — check winning cards by eye instead.</p>
+    )}
     </>
   );
 }

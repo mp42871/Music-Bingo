@@ -52,10 +52,10 @@ export function shrinkToFit(root: HTMLElement) {
   }
 }
 
-export function CardGrid({ card, layout, songsById, style, marked, highlightMask, uncalled, onToggle, showQr, className = '' }: {
+export function CardGrid({ card, layout, songsById, style, marked, highlightMask, uncalled, onToggle, showQr, hideNumber, className = '' }: {
   card: Card; layout: CardLayout; songsById: Map<string, Song>; style: PrintStyle;
   marked?: boolean[]; highlightMask?: number[] | null; uncalled?: boolean[];
-  onToggle?: (i: number) => void; showQr?: boolean; className?: string;
+  onToggle?: (i: number) => void; showQr?: boolean; hideNumber?: boolean; className?: string;
 }) {
   const n = layout.size;
   const c = resolveColors(style);
@@ -92,7 +92,7 @@ export function CardGrid({ card, layout, songsById, style, marked, highlightMask
           <div className="bc-title">{style.title || 'Music Bingo'}</div>
           {style.subtitle && <div className="bc-sub">{style.subtitle}</div>}
         </div>
-        <div className="bc-num">{cardNo(card.number)}</div>
+        {!hideNumber && <div className="bc-num">{cardNo(card.number)}</div>}
         {showQr && <QR text={String(card.number)} className="bc-qr" />}
       </div>
       <div className="bc-grid" role="grid" aria-label={`Bingo card ${cardNo(card.number)}`}
