@@ -22,6 +22,8 @@ import Phone from './ui/pages/Phone';
 import Join from './ui/pages/Join';
 import Library from './ui/pages/Library';
 import SetEditor from './ui/pages/SetEditor';
+import Help from './ui/pages/Help';
+import Tutorial from './ui/pages/Tutorial';
 
 const BARE = ['/audience', '/phone', '/print', '/join'];
 
@@ -44,6 +46,8 @@ function Shell() {
         <Route path="/check" element={<Check />} />
         <Route path="/history" element={<History />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/help" element={<Help />} />
+        <Route path="/tutorial" element={<Tutorial />} />
         <Route path="/phone" element={<Phone />} />
         <Route path="/join" element={<Join />} />
         <Route path="/join/:code" element={<Join />} />

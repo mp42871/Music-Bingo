@@ -1,0 +1,21 @@
+import { HELP_GROUPS, HELP_TOPICS } from './topics';
+
+const ROUTES = ['/', '/pools', '/library', '/designer', '/check', '/history', '/settings', '/help', '/tutorial', '/join'];
+
+test('every help topic has a unique id and a known group', () => {
+  const ids = HELP_TOPICS.map((t) => t.id);
+  expect(new Set(ids).size).toBe(ids.length);
+  for (const t of HELP_TOPICS) expect(HELP_GROUPS).toContain(t.group);
+  for (const g of HELP_GROUPS) expect(HELP_TOPICS.some((t) => t.group === g)).toBe(true);
+});
+
+test('links in help point at real topics and pages', () => {
+  const ids = new Set(HELP_TOPICS.map((t) => t.id));
+  for (const t of HELP_TOPICS) {
+    for (const [, , href] of t.body.matchAll(/\[([^\]]+)\]\(([^)\s]+)\)/g)) {
+      if (href.startsWith('?t=')) expect(ids, `${t.id} → ${href}`).toContain(href.slice(3));
+      else if (href.startsWith('/')) expect(ROUTES, `${t.id} → ${href}`).toContain(href.split('?')[0]);
+      else expect(href, t.id).toMatch(/^https:\/\//);
+    }
+  }
+});

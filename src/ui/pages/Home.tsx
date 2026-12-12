@@ -74,13 +74,22 @@ export default function Home() {
           <Link to="/settings" className="btn btn-a">Set up music</Link>
         </div>
       )}
+      {sets && sets.length === 0 && games.length === 0 && (
+        <div className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-deck-b/50 bg-deck-b/10 px-4 py-3" data-testid="tutorial-banner">
+          <p className="flex-1"><strong>New to Music Bingo?</strong> The tutorial gets your first game ready in about 10 minutes — or try a practice game first.</p>
+          <Link to="/tutorial" className="btn btn-b">Start the tutorial</Link>
+        </div>
+      )}
       <section className="relative mb-8 overflow-hidden rounded-3xl border border-rail p-8 md:p-12">
         <div className="pointer-events-none absolute -right-20 -top-28 size-96 rounded-full" style={{ background: 'repeating-radial-gradient(circle, #1a1238 0 3px, #120b2a 3px 6px)', boxShadow: '0 0 120px -20px var(--color-deck-b)' }} />
         <h1 className="relative font-display text-5xl leading-none md:text-7xl"><span className="text-deck-a glow-a">Drop</span><br /><span className="text-deck-b glow-b">the beat.</span></h1>
         <p className="relative mt-4 max-w-md text-lg text-dim">Build a playlist, print the cards, and run the game from one screen.</p>
         <button type="button" className="btn btn-b relative mt-6 px-5 py-2.5 text-lg" onClick={() => setQuick(true)}>⚡ Quick game</button>
         <p className="relative mt-1 text-sm text-dim">Crowd request? Pick a theme or artist and play in under a minute.</p>
-        <Link to="/join" className="relative mt-3 inline-block text-sm text-deck-a underline">Playing along? Join a game →</Link>
+        <div className="relative mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+          <Link to="/join" className="text-deck-a underline">Playing along? Join a game →</Link>
+          <Link to="/tutorial" className="text-deck-a underline">New here? Take the tutorial →</Link>
+        </div>
         <div className="relative mt-6 flex flex-wrap gap-2 text-sm">
           <Link to="/pools" className="chip">1 · Make a playlist</Link>
           <Link to="/designer" className="chip">2 · Print cards</Link>

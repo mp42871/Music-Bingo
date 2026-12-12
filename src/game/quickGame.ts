@@ -51,6 +51,13 @@ export async function buildQuickGame(
     );
   }
 
+  return saveGameFromSongs(title, songs, opts, onStep);
+}
+
+/** Saves the songs as a playlist, makes a card set from them and sets up a game for the DJ screen. */
+export async function saveGameFromSongs(
+  title: string, songs: Song[], opts: QuickOptions, onStep: (s: string) => void = () => {},
+): Promise<{ pool: Pool; cardSet: CardSet; game: Game }> {
   const now = Date.now();
   const pool: Pool = { id: uid(), name: title, songs, categories: [], createdAt: now, updatedAt: now };
   await savePool(pool);

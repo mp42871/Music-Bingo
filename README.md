@@ -1,11 +1,14 @@
 # Music Bingo DJ
 
-A web app for hosting music bingo at parties, charity events and work gatherings. It covers the whole game: building playlists, printing cards, playing clips through Spotify, checking claims and keeping a history of every game.
+A web app for hosting music bingo at parties, charity events and work gatherings. It covers the whole game: building playlists, printing cards, playing clips (through Spotify, YouTube, your own music files, or any music app you play yourself), checking claims and keeping a history of every game.
+
+New hosts can open **Help → Start the tutorial** in the app for a guided first game, or make a one-click practice game. The **Help** page covers every feature and common problems.
 
 ## What it does
 
-- **Playlists.** Search Spotify by keyword, decade or genre, or use one-click categories (80s, 90s, Top Country, Yacht Rock and more). You can tag songs with categories, mark where each song should start, and shorten long titles for the cards.
-- **Import and export playlists.** Bingo playlist files (.json), spreadsheets (.csv), pasted "Artist – Title" lists, and Spotify playlists all work in both directions.
+- **Music sources.** Spotify Premium, YouTube / YouTube Music (with a free API key), music files you own, or "play it yourself" songs you play from any app (Apple Music, a CD…) and mark as played. One playlist can mix them.
+- **Playlists.** Search Spotify by keyword, decade or genre, use one-click categories (80s, 90s, Top Country, Yacht Rock and more), search YouTube, or type songs in. You can tag songs with categories, mark where each song should start, and shorten long titles for the cards.
+- **Import and export playlists.** Bingo playlist files (.json), spreadsheets (.csv), pasted "Artist – Title" lists, Spotify playlists and YouTube / YouTube Music playlists.
 - **Card layouts.** Cards come in 3×3, 4×4 or 5×5. The headers can be category columns (like 80s | 90s | Country), one theme for the whole card, or a custom word. Squares can show titles, artists, both, or use "artist bingo".
 - **Fun variants.** Decade Dash, album-art squares, bonus corners, and a mystery column.
 - **Printing.** Six styles (Neon club, Retro vinyl, Clean minimal, Cassette, Festival, Holiday), custom colors, ink saver, your logo, and 1, 2, 4 or 6 cards per page on Letter or A4. Every card has a number and a QR code. You can also print a host call sheet and a QR poster for phone cards.
@@ -15,14 +18,21 @@ A web app for hosting music bingo at parties, charity events and work gatherings
 - **Live winner tracker.** Shows which card numbers have bingo right now, before anyone shouts.
 - **Claim check.** Type or scan the card number to get a VALID or NOT YET result, including which song completed the bingo. You can record winners and prizes.
 - **Players' screen.** A second window to put on a TV or projector. It shows the song count, a countdown, the current pattern, an optional reveal of each song, and the phone-card QR code.
-- **Phone cards.** Players scan a QR code and get their own card (numbers 5000–9999). They tap squares to daub and it works offline. Phone cards connected live to your console are planned for phase 2.
+- **Phone cards (live play).** Players scan a QR code or type a game code, get a card (or enter their paper card's number), tap to daub and press BINGO — the claim appears on the DJ screen already checked. Built in, no setup; you can use your own Supabase project instead.
+- **Optional extras.** Winner confetti and fanfare, prizes per round, recently played songs, a tie-breaker draw, info and easy mode on phones, and a "tonight's playlist" QR at the end. All off until turned on in Settings.
+- **App themes.** 17 looks for the app and players' screen, including one per decade.
 - **History.** Every game is saved with each song called, timestamps and winners. You can reprint cards, export CSV or JSON, and back up or restore everything.
 
 All data stays in your browser. Use **Settings → Backup** now and then.
 
+## Playing without Spotify
+
+- **YouTube / YouTube Music:** add a free YouTube Data API key in **Settings → YouTube & YouTube Music** (the steps are on that page), then **Playlists → Import from YouTube** and paste a playlist link. Videos play in YouTube's player on the DJ screen; ads may play without YouTube Premium.
+- **Play it yourself:** in a playlist, **Import → Paste a list → Add without looking them up**. During the game the DJ screen shows which song to play; play it from any app and press **Played**.
+
 ## Playing offline
 
-Spotify can't stream without internet, so offline games use **your own music files**, **manual play** from the Spotify app, or a mix of both. Each song uses the best source it has.
+Spotify and YouTube can't stream without internet, so offline games use **your own music files**, **manual play** (you play the song yourself), or a mix of both. Each song uses the best source it has.
 
 **Before the event, while you're online:**
 1. Open the app once on the laptop you'll use. It saves itself for offline use, and Chrome and Edge also offer to **Install** it.

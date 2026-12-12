@@ -265,6 +265,7 @@ export default function Console() {
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-dim">
             <span>Space play/pause</span><span>→ next</span><span>← previous</span><span>R replay</span><span>M mute</span><span>T talk over</span><span>↑↓ volume</span>
+            <a href="#/help?t=dj-screen" target="_blank" rel="noopener" className="text-deck-a underline">Help ↗</a>
             <label className="ml-auto flex items-center gap-2"><input type="checkbox" checked={g.revealed} onChange={(e) => g.setReveal(e.target.checked)} /> Reveal this song on the players’ screen now</label>
             <label className="flex items-center gap-2"><input type="checkbox" checked={g.showQr} onChange={(e) => g.setShowQr(e.target.checked)} /> Show how to join on the players’ screen</label>
           </div>

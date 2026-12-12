@@ -2,9 +2,9 @@ import { NumberInput } from './NumberInput';
 import type { ClipSettings } from '../../core/types';
 
 const SOURCES: { id: ClipSettings['source']; label: string; hint: string }[] = [
-  { id: 'auto', label: 'Automatic', hint: 'Spotify when online, your music files when not, otherwise you play it.' },
+  { id: 'auto', label: 'Automatic', hint: 'Spotify or YouTube when online, your music files when not, otherwise you play it.' },
   { id: 'files', label: 'Prefer my files', hint: 'Use your music files whenever a song has one.' },
-  { id: 'manual', label: 'Manual only', hint: 'Play each song yourself in the Spotify app; this screen tells you which.' },
+  { id: 'manual', label: 'Manual only', hint: 'Play each song yourself in any music app; this screen tells you which.' },
 ];
 
 const START_MODES: { id: ClipSettings['startMode']; label: string }[] = [

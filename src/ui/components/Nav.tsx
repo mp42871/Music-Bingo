@@ -9,6 +9,7 @@ const LINKS = [
   { to: '/check', label: 'Check' },
   { to: '/history', label: 'History' },
   { to: '/settings', label: 'Settings' },
+  { to: '/help', label: 'Help' },
 ];
 
 export function Nav() {
