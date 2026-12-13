@@ -1,5 +1,5 @@
 import { useNet } from '../app/online';
-import { exportBackup, getSetting, setSetting } from '../db/repo';
+import { describeBackup, exportBackup, getSetting, setSetting } from '../db/repo';
 import type { DriveBackups } from './drive';
 import { googleConnected } from './google';
 
@@ -40,13 +40,16 @@ export function backupFileName(d = new Date()): string {
   return `Music Bingo backup ${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}-${pad(d.getMinutes())}.json`;
 }
 
-export async function backupNow(drive: Uploader): Promise<void> {
-  await drive.upload(backupFileName(), await exportBackup());
+/** Uploads a full backup; returns what it held (see describeBackup). */
+export async function backupNow(drive: Uploader): Promise<string> {
+  const json = await exportBackup();
+  await drive.upload(backupFileName(), json);
   await setSetting('driveLastBackupAt', Date.now());
   await markPending(false);
   await setSetting('driveLastError', '');
   await noteDriveConnected();
   await drive.prune(KEEP).catch(() => {}); // tidying old backups must never fail a backup
+  return describeBackup(json);
 }
 
 const withTimeout = <T,>(p: Promise<T>) =>

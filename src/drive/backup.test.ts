@@ -19,7 +19,7 @@ test('file name format', () => {
 test('backupNow uploads the backup, prunes, and records the time', async () => {
   const d = fakeDrive();
   await setSetting('driveBackupPending', true);
-  await backupNow(d);
+  expect(await backupNow(d)).toMatch(/^0 playlists, 0 card sets, 0 games and \d+ settings$/);
   expect(d.upload).toHaveBeenCalledWith(expect.stringMatching(/^Music Bingo backup/), expect.stringContaining('"format":"music-bingo-backup"'));
   expect(d.prune).toHaveBeenCalledWith(20);
   expect(await getSetting('driveLastBackupAt', 0)).toBeGreaterThan(0);

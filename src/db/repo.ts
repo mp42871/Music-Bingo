@@ -53,6 +53,15 @@ export async function exportBackup(): Promise<string> {
   return JSON.stringify({ format: 'music-bingo-backup', version: 1, exportedAt: Date.now(), pools, cardSets, games, kv });
 }
 
+/** What a backup holds, in words: "4 playlists, 3 card sets, 12 games (2 in progress) and 15 settings". */
+export function describeBackup(json: string): string {
+  const d = JSON.parse(json) as { pools?: unknown[]; cardSets?: unknown[]; games?: { status?: string }[]; kv?: unknown[] };
+  const n = (k: number, one: string, many = `${one}s`) => `${k} ${k === 1 ? one : many}`;
+  const games = d.games ?? [];
+  const open = games.filter((g) => g.status !== 'finished').length;
+  return `${n(d.pools?.length ?? 0, 'playlist')}, ${n(d.cardSets?.length ?? 0, 'card set')}, ${n(games.length, 'game')}${open ? ` (${open} in progress)` : ''} and ${n(d.kv?.length ?? 0, 'setting')}`;
+}
+
 export async function importBackup(json: string, mode: 'merge' | 'replace'): Promise<void> {
   let d: { format?: string; pools?: Pool[]; cardSets?: CardSet[]; games?: Game[]; kv?: { key: string; value: unknown }[] };
   try {

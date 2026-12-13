@@ -26,6 +26,16 @@ test('backup controls exist', async () => {
   expect(screen.getByLabelText('Restore from backup file')).toBeInTheDocument();
 });
 
+test('after a restore, the app comes back on Settings saying so — once', async () => {
+  sessionStorage.setItem('mb.restoredNote', 'Restored “x” — everything, including all settings, now comes from the backup.');
+  const { unmount } = render(<MemoryRouter><Settings /></MemoryRouter>);
+  expect(await screen.findByText(/✓ Restored “x”/)).toBeInTheDocument();
+  unmount();
+  render(<MemoryRouter><Settings /></MemoryRouter>);
+  await screen.findByRole('button', { name: 'Download backup' });
+  expect(screen.queryByText(/Restored “x”/)).not.toBeInTheDocument();
+});
+
 test('clip defaults save', async () => {
   render(<MemoryRouter><Settings /></MemoryRouter>);
   const clip = await screen.findByLabelText('Clip length (seconds)');

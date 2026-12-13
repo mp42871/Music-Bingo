@@ -1,3 +1,4 @@
+import { getSetting, setSetting } from '../db/repo';
 /** App-wide color themes: the DJ console, setup pages, the players' screen and (live) players' phones. */
 export interface AppTheme {
   id: string;
@@ -72,4 +73,20 @@ export function applyTheme(id: string | null | undefined, save = true) {
 /** Follow theme changes made in another window of this browser (e.g. the players' screen). */
 export function followThemeChanges() {
   window.addEventListener('storage', (e) => { if (e.key === KEY) applyTheme(e.newValue, false); });
+}
+
+/** The theme also lives with the other settings, so backups (file and Google Drive) carry it. */
+export const THEME_SETTING = 'theme';
+
+/** The host picks a theme: paint it, remember it on this device, and keep it with the other settings. */
+export async function chooseTheme(id: string) {
+  applyTheme(id);
+  await setSetting(THEME_SETTING, themeById(id).id);
+}
+
+/** At start: a theme restored from a backup wins; otherwise this device's choice is saved with the settings. */
+export async function syncThemeSetting() {
+  const stored = await getSetting<string>(THEME_SETTING, '');
+  if (stored && THEMES.some((x) => x.id === stored)) { if (stored !== savedThemeId()) applyTheme(stored); }
+  else await setSetting(THEME_SETTING, savedThemeId());
 }

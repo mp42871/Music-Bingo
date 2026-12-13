@@ -11,6 +11,8 @@ const fake = {
 };
 vi.mock('../../drive/service', () => ({ driveService: () => fake, refreshGoogleClientId: async () => (await import('../../db/repo')).getSetting('googleClientId', ''), preloadGoogle: () => {} }));
 vi.mock('../../drive/google', () => ({ googleConnected: () => true, disconnectGoogle: () => {} }));
+const finishRestore = vi.fn(async (_note: string) => {});
+vi.mock('../../app/restore', () => ({ finishRestore: (note: string) => finishRestore(note) }));
 
 beforeEach(async () => { await Promise.all(db.tables.map((t) => t.clear())); await repo.setSetting('googleClientId', 'cid'); vi.clearAllMocks(); });
 
@@ -27,7 +29,25 @@ test('restore lists backups and merges the chosen one', async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Restore from Drive' }));
   await userEvent.click(await screen.findByRole('button', { name: /Merge Music Bingo backup 2026-11-26 21-05/ }));
   await waitFor(() => expect(spy).toHaveBeenCalledWith(expect.stringContaining('music-bingo-backup'), 'merge'));
-  expect(await screen.findByText(/Restored/)).toBeInTheDocument();
+  // the app restarts with the restored settings, then shows this note
+  await waitFor(() => expect(finishRestore).toHaveBeenCalledWith(expect.stringMatching(/^Restored “Music Bingo backup 2026-11-26 21-05.json” — merged/)));
+});
+
+test('replacing from Drive asks first, then restarts with everything from the backup', async () => {
+  const spy = vi.spyOn(repo, 'importBackup');
+  window.confirm = () => true;
+  render(<DriveSection />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Restore from Drive' }));
+  await userEvent.click(await screen.findByRole('button', { name: /Replace with Music Bingo backup/ }));
+  await waitFor(() => expect(spy).toHaveBeenCalledWith(expect.any(String), 'replace'));
+  await waitFor(() => expect(finishRestore).toHaveBeenCalledWith(expect.stringMatching(/including all settings/)));
+});
+
+test('Back up now says what went into the backup', async () => {
+  await repo.savePool({ id: 'p', name: 'P', songs: [], categories: [], createdAt: 1, updatedAt: 1 });
+  render(<DriveSection />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Back up now' }));
+  expect(await screen.findByText(/Backed up to Google Drive: 1 playlist, 0 card sets, 0 games and \d+ settings?\./)).toBeInTheDocument();
 });
 
 test('auto backup toggle saves the setting', async () => {
@@ -55,16 +75,6 @@ test('opening Restore also turns automatic backup on the first time', async () =
   await userEvent.click(await screen.findByRole('button', { name: 'Restore from Drive' }));
   await screen.findByRole('button', { name: /Merge/ });
   expect(await repo.getSetting('driveAutoBackup', null)).toBe(true);
-});
-
-test('replacing from Drive refreshes the panel', async () => {
-  window.confirm = () => true;
-  fake.download.mockResolvedValueOnce(JSON.stringify({ format: 'music-bingo-backup', pools: [], cardSets: [], games: [], kv: [{ key: 'driveLastBackupAt', value: Date.UTC(2026, 0, 2, 12) }, { key: 'googleClientId', value: 'cid' }] }));
-  render(<DriveSection />);
-  expect(await screen.findByText(/No backups yet/)).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'Restore from Drive' }));
-  await userEvent.click(await screen.findByRole('button', { name: /Replace with Music Bingo backup/ }));
-  expect(await screen.findByText(/Last backup:/)).toBeInTheDocument();
 });
 
 test('disconnecting Google asks first', async () => {

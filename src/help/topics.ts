@@ -409,7 +409,11 @@ Everything lives in this browser, so back up now and then — especially before 
 - **Backup file** — Settings → **Download backup**, and restore it on any computer with **Restore from backup file** (replace everything, or merge with what’s there).
 - **Google Drive backup** — sign in with Google in Settings to save backups to a “Music Bingo Backups” folder in your Drive, and tick **Back up automatically when a game ends**. **Restore from Drive** brings one back.
 
-Backups include playlists, cards, history and settings (including your Spotify Client ID and YouTube key), but not music files.
+A backup holds everything: playlists, card sets, games (finished and in progress) and every setting — the app theme, Spotify Client ID, YouTube key, game extras, clean songs, game defaults, card styles, live play and Drive settings, and your tutorial progress. **Back up now** tells you what went in.
+
+Not included: music files (they stay on this computer) and your Spotify sign-in — after restoring on another computer, press **Connect Spotify** once.
+
+When restoring, **Replace** brings back everything including settings. **Merge** adds the playlists, cards and games that are missing and keeps this computer’s own settings. Either way the app restarts so everything restored is in use straight away.
 `,
   },
   {

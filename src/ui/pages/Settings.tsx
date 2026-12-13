@@ -15,6 +15,7 @@ import { Field, PageHeader, Section } from '../components/Field';
 import { DriveSection } from '../components/DriveSection';
 import { LiveSection } from '../components/LiveSection';
 import { ThemeSection } from '../components/ThemeSection';
+import { clearRestoreNote, finishRestore, restoreNote } from '../../app/restore';
 
 export default function Settings() {
   const cleanOn = useClean((x) => x.on);
@@ -24,6 +25,9 @@ export default function Settings() {
   const [clientId, setClientId] = useState(sp.clientId);
   const [clip, setClip] = useState<ClipSettings>(DEFAULT_CLIP);
   const [msg, setMsg] = useState<string | null>(null);
+  // Shown once after a restore restarts the app.
+  const [restored] = useState(restoreNote);
+  useEffect(clearRestoreNote, []);
 
   useEffect(() => {
     getSetting('clientId', sp.clientId).then(setClientId);
@@ -39,6 +43,7 @@ export default function Settings() {
   return (
     <main className="mx-auto max-w-4xl px-4 py-6">
       <PageHeader title="Settings" />
+      {restored && <p role="status" className="mb-4 rounded-lg border border-ok/40 bg-ok/10 px-3 py-2 text-ok">✓ {restored}</p>}
       {msg && <p role="status" className="mb-4 rounded-lg border border-ok/40 bg-ok/10 px-3 py-2 text-ok">{msg}</p>}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
         <ThemeSection />
@@ -112,7 +117,7 @@ export default function Settings() {
         <DriveSection />
 
         <Section title="Backup file">
-          <p className="mb-3 text-sm text-dim">Everything (playlists, cards, game history) lives in this browser. Download a backup now and then.</p>
+          <p className="mb-3 text-sm text-dim">Everything lives in this browser. A backup file holds the same as a Google Drive backup — playlists, card sets, games and every setting — so download one now and then, or before changing computers. When restoring, <strong>Replace</strong> brings back everything including settings; <strong>Merge</strong> adds what’s missing and keeps this computer’s settings.</p>
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" className="btn" onClick={async () => download(`music-bingo-backup-${new Date().toISOString().slice(0, 10)}.json`, await exportBackup())}>Download backup</button>
             <label className="btn cursor-pointer">
@@ -122,7 +127,10 @@ export default function Settings() {
                   const f = e.target.files?.[0];
                   if (!f) return;
                   const replace = window.confirm('Replace everything in this browser with the backup? Press Cancel to merge instead.');
-                  try { await importBackup(await f.text(), replace ? 'replace' : 'merge'); flash('Backup restored.'); }
+                  try {
+                    await importBackup(await f.text(), replace ? 'replace' : 'merge');
+                    await finishRestore(replace ? 'Backup restored — everything, including all settings, now comes from the backup.' : 'Backup restored — merged with what was here (this computer kept its own settings).');
+                  }
                   catch (err) { flash(err instanceof Error ? err.message : 'Restore failed.'); }
                   e.target.value = '';
                 }} />

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { applyTheme, savedThemeId, THEMES, type AppTheme } from '../../app/themes';
+import { chooseTheme, savedThemeId, THEMES, type AppTheme } from '../../app/themes';
 import { Section } from './Field';
 
 const GROUPS: AppTheme['group'][] = ['Decades', 'Parties & holidays', 'Moods'];
@@ -7,7 +7,7 @@ const GROUPS: AppTheme['group'][] = ['Decades', 'Parties & holidays', 'Moods'];
 /** Pick the look of the whole app (and the players' screen and phones in live play). */
 export function ThemeSection() {
   const [current, setCurrent] = useState(savedThemeId());
-  const pick = (id: string) => { applyTheme(id); setCurrent(id); };
+  const pick = (id: string) => { void chooseTheme(id); setCurrent(id); };
   return (
     <Section title="App theme" aside={<span className="chip">{THEMES.find((x) => x.id === current)?.name}</span>}>
       <p className="mb-3 text-sm text-dim">Changes the colors and heading font everywhere — the DJ screen, the players’ screen and players’ phones in live play. Printed cards keep their own look.</p>

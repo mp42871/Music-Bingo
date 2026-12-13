@@ -5,6 +5,7 @@ import type { BackupFile } from '../../drive/drive';
 import { disconnectGoogle, googleConnected } from '../../drive/google';
 import { driveService, preloadGoogle, refreshGoogleClientId } from '../../drive/service';
 import { getSetting, importBackup, setSetting } from '../../db/repo';
+import { finishRestore } from '../../app/restore';
 import { DEFAULT_GOOGLE_CLIENT_ID } from '../../drive/config';
 import { Field, Section } from './Field';
 
@@ -45,7 +46,7 @@ export function DriveSection() {
 
   return (
     <Section title="Google Drive backup" aside={connected ? <span className="chip text-ok">Connected</span> : <span className="chip text-dim">Not connected</span>}>
-      <p className="mb-3 text-sm text-dim">Saves your playlists, cards, game history and settings to a “Music Bingo Backups” folder in your Drive (not music files). The app can only see the files it creates.</p>
+      <p className="mb-3 text-sm text-dim">Saves everything to a “Music Bingo Backups” folder in your Drive: playlists, card sets, games (finished and in progress) and every setting — app theme, Spotify Client ID, YouTube key, game extras, clean songs, game defaults, card styles, live play and Drive settings. Not included: music files (they stay on this computer) and your Spotify sign-in (press Connect Spotify once after restoring). The app can only see the files it creates.</p>
       <div className="grid gap-4">
         <p className="text-sm">Press <strong>Back up now</strong> and sign in with Google — backups go to the Drive of whoever signs in.</p>
         <details className="rounded-lg border border-rail p-3 text-sm text-dim">
@@ -71,10 +72,10 @@ export function DriveSection() {
           <button type="button" className="btn btn-a" disabled={!ready || !!busy}
             onClick={() => run('Backing up…', async () => {
               const d = driveService();
-              await backupNow(d);
+              const what = await backupNow(d);
               setConnected(true);
               await refresh();
-              setMsg('Backed up to Google Drive.');
+              setMsg(`Backed up to Google Drive: ${what}.`);
             })}>Back up now</button>
           <button type="button" className="btn" disabled={!ready || !!busy}
             onClick={() => run('Loading backups…', async () => { setBackups(await driveService().list()); setConnected(true); await noteDriveConnected(); setAuto(autoBackupEnabled()); })}>Restore from Drive</button>
@@ -104,13 +105,12 @@ export function DriveSection() {
                   <li key={b.id} className="flex flex-wrap items-center gap-2">
                     <span className="min-w-0 flex-1 truncate">{b.name} <span className="text-dim">· {(b.size / 1024).toFixed(0)} KB</span></span>
                     <button type="button" className="btn px-2 py-1 text-xs" aria-label={`Merge ${b.name}`}
-                      onClick={() => run('Restoring…', async () => { await importBackup(await driveService().download(b.id), 'merge'); await refresh(); setMsg(`Restored “${b.name}” (merged with what’s here).`); })}>Merge</button>
+                      onClick={() => run('Restoring…', async () => { await importBackup(await driveService().download(b.id), 'merge'); await finishRestore(`Restored “${b.name}” — merged with what was here (this computer kept its own settings).`); })}>Merge</button>
                     <button type="button" className="btn px-2 py-1 text-xs" aria-label={`Replace with ${b.name}`}
                       onClick={() => run('Restoring…', async () => {
                         if (!confirm('Replace everything in this browser with this backup?')) return;
                         await importBackup(await driveService().download(b.id), 'replace');
-                        await refresh();
-                        setMsg(`Restored “${b.name}” (replaced everything).`);
+                        await finishRestore(`Restored “${b.name}” — everything, including all settings, now comes from the backup.`);
                       })}>Replace</button>
                   </li>
                 ))}
