@@ -125,8 +125,9 @@ export default function Tutorial() {
 2. Players mark the songs they hear. **Cards with bingo** lists winning card numbers before anyone shouts.
 3. When someone shouts, press **Check a card**, type their card number (or scan its QR), and **Record winner**.
 4. **End round** to move to the next pattern with the same cards, and **End game** when you’re done.
+5. Away from the computer? Press **📱 Remote** and scan the code to run the music and check cards from your phone.
 
-[DJ screen help](?t=dj-screen) · [Keyboard shortcuts](?t=shortcuts) · [Checking cards](?t=check)
+[DJ screen help](?t=dj-screen) · [Phone remote](?t=remote) · [Keyboard shortcuts](?t=shortcuts) · [Checking cards](?t=check)
 `} />,
     },
     {

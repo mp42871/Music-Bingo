@@ -19,6 +19,7 @@ New hosts can open **Help → Start the tutorial** in the app for a guided first
 - **Claim check.** Type or scan the card number to get a VALID or NOT YET result, including which song completed the bingo. You can record winners and prizes.
 - **Players' screen.** A second window to put on a TV or projector. It shows the song count, a countdown, the current pattern, an optional reveal of each song, and the phone-card QR code.
 - **Phone cards (live play).** Players scan a QR code or type a game code, get a card (or enter their paper card's number), tap to daub and press BINGO — the claim appears on the DJ screen already checked. Built in, no setup; you can use your own Supabase project instead.
+- **Phone remote.** Press **📱 Remote** on the DJ screen and scan the code: your phone plays, pauses, skips, seeks 10 s, changes the volume, mutes, talks over, gives hints, and checks and records winning cards while the DJ screen keeps playing the music. Needs internet on both.
 - **Optional extras.** Winner confetti and fanfare, prizes per round, recently played songs, a tie-breaker draw, info and easy mode on phones, and a "tonight's playlist" QR at the end. All off until turned on in Settings.
 - **App themes.** 17 looks for the app and players' screen, including one per decade.
 - **History.** Every game is saved with each song called, timestamps and winners. You can reprint cards, export CSV or JSON, and back up or restore everything.
@@ -81,4 +82,4 @@ npm run build   # production build in dist/
 1. **Playlists:** make a playlist and tag songs with categories. You need at least 5 per column for 5×5 cards; 15 or more gives more variety.
 2. **Cards:** pick a layout and style, check the forecast, then **Make cards & print**. In the print dialog, turn on "Background graphics" and set margins to "None".
 3. **Play:** choose the card set and first pattern, then open the DJ console. Use **Open screen for players** for the TV.
-4. When someone shouts, use **Check a card** and enter their card number.
+4. When someone shouts, use **Check a card** and enter their card number — or check it from your phone with **📱 Remote**.

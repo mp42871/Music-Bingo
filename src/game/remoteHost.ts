@@ -25,7 +25,8 @@ export function remoteState(): RemoteState | null {
   const clipMs = game.settings.clipSec * 1000;
   const inGap = cs.phase === 'gap' || (cs.phase === 'paused' && cs.pausedFrom === 'gap');
   const inClip = cs.phase === 'playing' || cs.phase === 'manual' || cs.phase === 'loading' || (cs.phase === 'paused' && cs.pausedFrom !== 'gap');
-  const leftMs = inGap ? (game.settings.autoAdvance ? cs.gapRemainingMs : null) : inClip ? Math.max(0, clipMs - cs.clipElapsedMs) : null;
+  // A break only has a countdown when the next song starts by itself.
+  const leftMs = inGap ? (game.settings.autoAdvance && cs.gapRemainingMs > 0 ? cs.gapRemainingMs : null) : inClip ? Math.max(0, clipMs - cs.clipElapsedMs) : null;
   return {
     title: game.name,
     round: game.rounds.length || 1,

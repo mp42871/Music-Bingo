@@ -283,8 +283,25 @@ Press **Play** to start. Each clip plays for the clip length, then a short break
 - **💡 Give a hint** shows hints on the players’ screen one at a time (the release year, the artist’s first letter, the title with letters hidden, then the artist), or set **Automatic hints**.
 - **Live settings** change clip length, breaks and start points mid-game.
 - **Play on** picks the Spotify device (only for games with Spotify songs). YouTube songs play in the player that appears under the song.
+- **📱 Remote** turns your phone into a remote for the music and for checking cards — see [Phone remote](?t=remote).
 
 Leaving the DJ screen keeps the game: reopen it from **Pick up where you left off** and it resumes mid-song.
+`,
+  },
+  {
+    id: 'remote', group: 'Running a game', title: 'Phone remote (run the music from your phone)',
+    body: `
+Walk the room and still run the game: your phone becomes a remote for the DJ screen.
+
+1. On the DJ screen, press **📱 Remote** and scan the QR code with your phone’s camera.
+2. The phone shows the song number, what’s playing (covered if you hide titles — tap to see it) and the time left.
+3. Use **previous / back 10 s / play-pause / forward 10 s / next**, **Replay last song**, **Talk over**, **Give a hint**, **volume − / +** and **Mute**. For songs you play yourself, play-pause becomes **Played**.
+4. **Check a card**: type the card number and press **Check**. The music pauses, and the phone shows **VALID ✓** with the song that completed it, or **NOT YET** with how many more it needs. Type a name and press **Record winner**.
+5. BINGO calls from phones show on the remote too, each with a **Check** button.
+
+The DJ screen stays in charge: keep it open — the music plays there and it does every check. Both the computer and the phone need the internet. You can use more than one phone. **New link** switches off every phone using the old code, and the link stops working when the game ends.
+
+Keep the QR code to yourself — anyone with it can control the music. It’s never shown on the players’ screen.
 `,
   },
   {

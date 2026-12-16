@@ -27,6 +27,8 @@ import { Readiness } from '../components/Readiness';
 import { useOnline } from '../../app/online';
 import { useSpotify } from '../../app/spotifyStore';
 import { listAudio } from '../../db/audio';
+import { RemoteDialog, useRemoteConnected } from '../console/RemoteDialog';
+import { listenRemote } from '../../game/remoteHost';
 
 export default function Console() {
   const extras = useExtras((x) => x.extras);
@@ -42,6 +44,8 @@ export default function Console() {
   const fresh = params.get('new') === '1';
   const [quick, setQuick] = useState(false);
   const [showJoin, setShowJoin] = useState(false);
+  const [showRemote, setShowRemote] = useState(false);
+  const remoteConnected = useRemoteConnected();
   const [fileIds, setFileIds] = useState<Set<string>>(new Set());
   const online = useOnline();
   useEffect(() => { listAudio().then((fs) => setFileIds(new Set(fs.map((f) => f.id)))).catch(() => {}); }, []);
@@ -103,6 +107,17 @@ export default function Console() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // Host remote: while this game is open (and not over), phones with its link can control it.
+  const remoteKey = g.game?.remoteKey;
+  const finished = g.game?.status === 'finished';
+  useEffect(() => {
+    if (!remoteKey || finished) return;
+    let dead = false;
+    let stop: (() => void) | null = null;
+    void listenRemote(remoteKey).then((s) => { if (dead) s(); else stop = s; });
+    return () => { dead = true; stop?.(); };
+  }, [remoteKey, finished]);
+
   const { game, cs, ctrl, songs, cardSet } = g;
   const size = cardSet?.layout.size ?? 5;
   const masks = useMemo(() => (game ? roundMasks(game, size) : []), [game, size]);
@@ -148,6 +163,9 @@ export default function Console() {
           </span>
         )}
         <button type="button" className="btn" onClick={() => setShowJoin(true)} title="Show the join code full screen on this computer">Phone QR</button>
+        <button type="button" className={`btn ${remoteConnected ? 'border-ok text-ok' : ''}`} onClick={() => setShowRemote(true)} title="Control the music and check cards from your phone">
+          📱 Remote{remoteConnected ? ' ✓' : ''}
+        </button>
         <button type="button" className="btn" onClick={() => { if (cs.phase === 'playing' || cs.phase === 'gap') void ctrl.togglePause(); setQuick(true); }}>⚡ Quick game</button>
         <button type="button" className="btn btn-b" onClick={() => openCheck('open')}>Check a card</button>
       </div>
@@ -312,6 +330,7 @@ export default function Console() {
           live={g.live.code ? { code: g.live.code, joinUrl: g.live.joinUrl!, site: g.live.typed ? g.live.site : '' } : null}
           phoneUrl={g.cardSet ? phoneUrl(setPhoneDef(g.cardSet)) : null} />
       )}
+      {showRemote && <RemoteDialog onClose={() => setShowRemote(false)} />}
       {checking !== null && <ClaimPanel initial={checking === 'open' ? null : checking} onClose={() => setChecking(null)} />}
     </main>
   );

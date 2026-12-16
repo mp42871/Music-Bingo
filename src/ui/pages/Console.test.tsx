@@ -627,3 +627,41 @@ test('a game with no Spotify songs doesn’t ask for a Spotify device', async ()
   await show();
   expect(screen.queryByText(/Spotify not connected/)).not.toBeInTheDocument();
 });
+
+describe('host remote', () => {
+  afterEach(async () => { (await import('../../live/config')).setLiveBackend(undefined); });
+
+  test('the Remote button shows a link for a phone; the phone controls the music; New link cuts it off', async () => {
+    const { createFakeBackend } = await import('../../live/fake');
+    const { setLiveBackend } = await import('../../live/config');
+    const fake = createFakeBackend();
+    setLiveBackend(fake);
+    await repo.setSetting('supabaseUrl', 'https://abc.supabase.co');
+    await repo.setSetting('supabaseKey', 'pk_test');
+    await setup();
+    await userEvent.click(screen.getByRole('button', { name: /Remote/ }));
+    const box = await screen.findByLabelText('Remote link') as HTMLInputElement;
+    expect(box.value).toMatch(/#\/remote\/[A-Za-z0-9_-]{22}\?p=/);
+    const secret = box.value.match(/#\/remote\/([^?]+)/)![1];
+    await waitFor(async () => expect((await repo.getGame('g1'))!.remoteKey).toBe(secret));
+    const got: { k: string; why?: string }[] = [];
+    const phone = fake.remote(secret, (m) => got.push(m));
+    await waitFor(() => { phone.send({ k: 'cmd', cmd: { t: 'hello' } }); expect(got.some((m) => m.k === 'state')).toBe(true); });
+    expect(await screen.findByText('✓ Remote connected')).toBeInTheDocument();
+    act(() => phone.send({ k: 'cmd', cmd: { t: 'toggle' } }));
+    await waitFor(() => expect(port.play).toHaveBeenCalledTimes(1));
+    window.confirm = () => true;
+    await userEvent.click(screen.getByRole('button', { name: 'New link' }));
+    await waitFor(() => expect(got.at(-1)).toEqual({ k: 'ended', why: 'replaced' }));
+    await waitFor(() => expect((screen.getByLabelText('Remote link') as HTMLInputElement).value).not.toContain(secret));
+    phone.close();
+  });
+
+  test('without live play the dialog says what is needed', async () => {
+    const { setLiveBackend } = await import('../../live/config');
+    setLiveBackend(null);
+    await setup();
+    await userEvent.click(screen.getByRole('button', { name: /Remote/ }));
+    expect(await screen.findByText(/isn’t set up here/)).toBeInTheDocument();
+  });
+});
