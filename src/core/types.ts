@@ -1,3 +1,4 @@
+import type { EarRecord } from './ear';
 export interface Song {
   id: string; uri: string; title: string; artist: string; album: string;
   year?: number; durationMs: number; artUrl?: string; displayTitle?: string;
@@ -97,6 +98,8 @@ export interface Game {
   takeHomeUrl?: string;
   /** Host remote: the secret in the remote link (phones that know it can control this game). */
   remoteKey?: string;
+  /** Fastest Ear: each raced song's results, fastest first (for Bingo Wrapped). */
+  ears?: EarRecord[];
 }
 export interface ResumePoint { songId: string; positionMs: number; clipElapsedMs: number; clipStartMs: number }
 export interface AudioFile {

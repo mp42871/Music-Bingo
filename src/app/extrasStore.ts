@@ -19,10 +19,12 @@ export interface Extras {
   takeHome: boolean;
   /** When a round has several winners: a random draw on the players' screen. */
   tieBreaker: boolean;
+  /** Live play: time how fast phones daub each song; the quickest shows on the players' screen. */
+  fastestEar: boolean;
 }
 
 export const NO_EXTRAS: Extras = {
-  celebrate: false, fanfare: false, prizes: false, recentScreen: false, phoneInfo: false, easyMode: false, takeHome: false, tieBreaker: false,
+  celebrate: false, fanfare: false, prizes: false, recentScreen: false, phoneInfo: false, easyMode: false, takeHome: false, tieBreaker: false, fastestEar: false,
 };
 
 export const useExtras = create<{ extras: Extras; set(p: Partial<Extras>): Promise<void> }>((set, get) => ({

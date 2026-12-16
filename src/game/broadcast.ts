@@ -33,6 +33,8 @@ export interface AudienceMessage {
   totalWinners?: number;
   /** Hints given so far for this song. */
   hints?: string[];
+  /** Game extras: the latest Fastest Ear winner (a new `at` shows the banner). */
+  ear?: { name: string; ms: number; at: number };
 }
 
 const NAME = 'music-bingo-audience';

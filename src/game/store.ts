@@ -7,6 +7,8 @@ import { hintCount, songHints } from '../core/hints';
 import { masksFor, patternName } from '../core/patterns';
 import { phoneUrl } from '../core/phone';
 import { setPhoneDef } from './phoneLink';
+import { useEar } from './earState';
+import type { EarRecord } from '../core/ear';
 import { createSpotifyPort } from './spotifyPort';
 import { DEFAULT_STYLE } from '../core/style';
 import type { Card, CardSet, ClipSettings, Game, Song } from '../core/types';
@@ -123,6 +125,8 @@ interface GameStore {
   /** Game extras: draw one of this round's winners at random. */
   tieBreak(): Promise<number | null>;
   finish(): Promise<void>;
+  /** Fastest Ear: keep a raced song's results with the game. */
+  addEar(rec: EarRecord): Promise<void>;
   /** Music files were linked (e.g. by Get ready for offline): pick the new links up without reloading. */
   reloadFileLinks(): Promise<void>;
   /** Host remote: the secret phones use to control this game (undefined switches remotes off). */
@@ -349,6 +353,13 @@ export const useGame = create<GameStore>((set, get) => ({
     get().replan();
     broadcast();
   },
+  async addEar(rec) {
+    const g = get().game;
+    if (!g) return;
+    const next = { ...g, ears: [...(g.ears ?? []), rec] };
+    set({ game: next });
+    await saveSafe(next);
+  },
   async finish() {
     const g = get().game;
     if (!g) return;
@@ -512,7 +523,13 @@ export function liveExtra(): LiveExtra {
   if (ex.easyMode) {
     // Same order as the phones' song list (the card set's songs still in play).
     const index = new Map((cardSet.songs ?? []).filter((s) => !s.excluded).map((s, i) => [s.id, i]));
-    out.called = game.calls.map((c) => index.get(c.songId)).filter((i): i is number => i !== undefined);
+    // Fastest Ear: the song racing now would give itself away, so it lights up once its race ends.
+    const racing = useEar.getState().open?.songId;
+    out.called = game.calls.filter((c) => c.songId !== racing).map((c) => index.get(c.songId)).filter((i): i is number => i !== undefined);
+  }
+  if (ex.fastestEar) {
+    const last = useEar.getState().last;
+    out.ear = last ? { last: { at: last.at, cards: Object.fromEntries(last.results.map((r, i) => [String(r.card), [r.ms, i + 1] as [number, number]])) } } : {};
   }
   if (game.takeHomeUrl) out.takeHome = game.takeHomeUrl;
   return out;
@@ -548,6 +565,8 @@ function extrasForScreen(game: Game, cs: ControllerState, songs: Map<string, Son
   if (ex.prizes && r?.prize) out.prize = r.prize;
   if (ex.tieBreaker && r?.tieBreak) out.tieBreak = r.tieBreak;
   if (ex.recentScreen) out.recent = recentTitles(game, cs, songs);
+  const ear = useEar.getState().last;
+  if (ex.fastestEar && ear?.results.length) out.ear = { name: ear.results[0].name, ms: ear.results[0].ms, at: ear.at };
   if (game.takeHomeUrl) out.takeHome = game.takeHomeUrl;
   return out;
 }
