@@ -16,7 +16,7 @@ const PATHS: { id: MusicPath; label: string; hint: string }[] = [
   { id: 'spotify', label: 'Spotify Premium', hint: 'Clips play automatically, with every control.' },
   { id: 'youtube', label: 'YouTube or YouTube Music', hint: 'Free. Videos play on the DJ screen.' },
   { id: 'yourself', label: 'Any music app — I’ll play songs myself', hint: 'Apple Music, Amazon Music, a CD… Nothing to set up.' },
-  { id: 'files', label: 'Music files on this computer', hint: 'MP3s and similar you own. Works with no internet.' },
+  { id: 'files', label: 'Music files on this computer', hint: 'A folder of MP3s and similar you own. Works with no internet.' },
 ];
 
 interface Counts { pools: number; sets: number; games: number; files: number }
@@ -81,7 +81,7 @@ export default function Tutorial() {
           ))}
           {path === 'yourself' && <Ok>Nothing to set up. When each song comes up, the DJ screen tells you which one to play, and you press **Played**.</Ok>}
           {path === 'files' && (n.files ? <Ok>{`${n.files} music file${n.files === 1 ? '' : 's'} added.`}</Ok> : (
-            <Todo text="Add MP3, M4A, WAV, OGG or FLAC files you own. They’re saved in this browser." link={['/library', 'Add music files']} help="music-files" />
+            <Todo text="On Music files, **Link a folder** where you keep your music (Chrome or Edge on a computer) — songs play straight from it. Or **Add files** (MP3, M4A, WAV, OGG or FLAC) to copy them into this browser." link={['/library', 'Go to Music files']} help="music-files" />
           ))}
         </>
       ),

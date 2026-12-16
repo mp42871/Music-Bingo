@@ -6,7 +6,8 @@ import { PATTERNS } from '../../core/patterns';
 import { randomSeed, uid } from '../../core/rng';
 import type { CardSet, ClipSettings, Game, Song } from '../../core/types';
 import { getSetting, listCardSets, listGames, saveGame } from '../../db/repo';
-import { liveSongsFor } from '../../game/liveSongs';
+import { fileLinksFor } from '../../game/liveSongs';
+import { OfflinePrepDialog } from '../components/OfflinePrepDialog';
 import { withLatestFiles } from '../../core/offline';
 import { ClipSettingsPanel } from '../components/ClipSettingsPanel';
 import { Field } from '../components/Field';
@@ -36,6 +37,7 @@ export default function Home() {
   const [fileIds, setFileIds] = useState<Set<string>>(new Set());
   const online = useOnline();
   const [liveSongs, setLiveSongs] = useState<Song[] | undefined>();
+  const [prep, setPrep] = useState(false);
 
   useEffect(() => {
     listCardSets().then((s) => { setSets(s); if (s[0]) setSetId(s[0].id); });
@@ -45,7 +47,13 @@ export default function Home() {
   }, []);
 
   const set = sets?.find((s) => s.id === setId);
-  useEffect(() => { if (set) liveSongsFor(set).then(setLiveSongs).catch(() => setLiveSongs(undefined)); }, [set]);
+  useEffect(() => { if (set) fileLinksFor(set).then(setLiveSongs).catch(() => setLiveSongs(undefined)); }, [set]);
+  // After Get ready for offline: the cards and playlists may have new music-file links.
+  const reloadLinks = async () => {
+    const [all, fs] = await Promise.all([listCardSets(), listAudio()]);
+    setSets(all);
+    setFileIds(new Set(fs.map((f) => f.id)));
+  };
   const songCount = set?.songs?.length ?? 0;
   const size = set?.layout.size ?? 5;
 
@@ -158,7 +166,10 @@ export default function Home() {
             {set?.songs && (
               <div className="rounded-xl border border-rail p-3">
                 <Readiness songs={withLatestFiles(set.songs, liveSongs)} fileIds={fileIds} online={online} />
-                <p className="mt-1 text-xs text-dim">Link music files from the playlist’s “Link music files” button — games pick up new links automatically.</p>
+                <div className="mt-2 flex flex-wrap items-center gap-3">
+                  <button type="button" className="btn" onClick={() => setPrep(true)}>Get ready for offline</button>
+                  <p className="flex-1 text-xs text-dim">No internet at the venue? This links every song to your music, evens out the volume and saves the album art.</p>
+                </div>
               </div>
             )}
             <div><button type="button" className="btn btn-b px-6 py-3 text-lg" disabled={!set?.songs} onClick={start}>Open the DJ console</button></div>
@@ -166,6 +177,7 @@ export default function Home() {
         )}
       </section>
       {quick && <QuickGame onClose={() => setQuick(false)} />}
+      {prep && set && <OfflinePrepDialog set={set} onLinked={() => void reloadLinks()} onClose={() => { setPrep(false); void reloadLinks(); }} />}
     </main>
   );
 }

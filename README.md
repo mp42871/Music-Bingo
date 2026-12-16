@@ -37,16 +37,18 @@ Spotify and YouTube can't stream without internet, so offline games use **your o
 
 **Before the event, while you're online:**
 1. Open the app once on the laptop you'll use. It saves itself for offline use, and Chrome and Edge also offer to **Install** it.
-2. **Music files:** add MP3, M4A, WAV, OGG or FLAC files you own. In each playlist, press **Link music files** to match them to songs. You can also make a playlist straight from your files.
-3. **Optional, for songs without a file:** open the game's console and press **Save call order to Spotify**. Download that playlist in the Spotify app with shuffle off.
-4. The game setup screen and the console's **Offline** panel tell you how many songs will play automatically.
+2. **Music files:** on the Music files page, **Link a folder** (Chrome or Edge on a computer) to play straight from where you keep your music, with nothing copied into the browser. **Rescan folder** picks up added or moved songs. In any browser you can instead **Add files** (MP3, M4A, WAV, OGG or FLAC), which copies them into the browser. You can also make a playlist straight from your files.
+3. **Get ready for offline:** on the Play page (after picking the cards) or in the console's **Offline** panel. It links every song it can to your files, lets you pick a file for the rest or leave them for you to play yourself, evens out the volume, saves the album art and checks the app is saved. It tells you how many songs will play by themselves.
+4. **Optional, for songs without a file:** open the game's console and press **Save call order to Spotify**. Download that playlist in the Spotify app with shuffle off.
 
 **At the venue:** the Online/Offline badge shows the connection.
 - Songs with a file play with every console control: clip length, start point, fades, seek, replay, volume and talk-over.
 - Songs without a file show **Play now in Spotify: Title — Artist**. Play it in the Spotify app, then press **Played** or Space.
 - **Music source** in Live settings can be switched mid-game: *Automatic*, *Prefer my files* or *Manual only*.
+- If Chrome asks to read your music folder again, press **Allow** in the bar at the top of the console. No internet is needed.
+- Offline play is **paper cards only**. While the laptop is offline the players' screen hides the phone QR code; the players' screen itself still works, and cards are checked by number or with the laptop's camera.
 
-Music files are stored only in this browser and are not included in backups. Phone cards need the players' phones to be online.
+Backups remember which file in your linked folder each song uses, but not the music itself: on another computer, link the same folder and the songs reconnect. Files copied into the browser are not in backups.
 
 ## One-time Spotify setup
 

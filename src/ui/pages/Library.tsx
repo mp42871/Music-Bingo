@@ -7,7 +7,8 @@ import { fileSong } from '../../core/offline';
 import { uid } from '../../core/rng';
 import type { AudioFile } from '../../core/types';
 import * as audio from '../../db/audio';
-import { listPools, savePool } from '../../db/repo';
+import { clearFileLinks, savePool } from '../../db/repo';
+import { FolderSection } from '../components/FolderSection';
 import { PageHeader } from '../components/Field';
 
 const mb = (b: number) => `${(b / 1024 / 1024).toFixed(b > 100 * 1024 * 1024 ? 0 : 1)} MB`;
@@ -58,10 +59,7 @@ export default function Library() {
   const remove = async (f: AudioFile) => {
     if (!confirm(`Remove “${f.title}” from this computer? Songs linked to it will use Spotify or manual play instead.`)) return;
     await audio.deleteAudio(f.id);
-    for (const p of await listPools()) {
-      if (p.songs.some((s) => s.fileId === f.id))
-        await savePool({ ...p, songs: p.songs.map((s) => (s.fileId === f.id ? (({ fileId: _x, ...rest }) => (void _x, rest))(s) : s)), updatedAt: Date.now() });
-    }
+    await clearFileLinks(new Set([f.id]));
     await refresh();
   };
 
@@ -73,7 +71,9 @@ export default function Library() {
   };
 
   const shown = files.filter((f) => !q || `${f.title} ${f.artist} ${f.name}`.toLowerCase().includes(q.toLowerCase()));
-  const total = files.reduce((a, f) => a + f.size, 0);
+  // Folder files aren't stored in the browser: only copied files use its storage.
+  const copied = files.filter((f) => !f.path);
+  const total = copied.reduce((a, f) => a + f.size, 0);
   const toggle = (id: string) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   return (
@@ -90,13 +90,14 @@ export default function Library() {
             onChange={(e) => { void add(e.target.files); e.target.value = ''; }} />
         </label>
       </PageHeader>
-      <p className="mb-5 max-w-2xl text-dim">Music you own, saved inside this browser so games play with no internet. Link files to playlist songs from a playlist’s <em>Link music files</em> button, or make a playlist straight from them.</p>
+      <p className="mb-5 max-w-2xl text-dim">Music you own, so games play with no internet: link the folder where you keep it, or copy files into this browser with <em>Add files</em>. Link them to playlist songs from a playlist’s <em>Link music files</em> button (or a game’s <em>Get ready for offline</em>), or make a playlist straight from them.</p>
+      <FolderSection onChanged={() => void refresh()} />
       {busy && <p role="status" className="mb-4 text-deck-a">Saving files… {busy.done} / {busy.total}</p>}
       {err && <p role="alert" className="mb-4 rounded-lg border border-deck-b/50 bg-deck-b/10 px-3 py-2">{err}</p>}
 
       <div className="panel p-4">
         <div className="mb-3 flex flex-wrap items-center gap-3">
-          <span className="font-semibold">{files.length} files · {mb(total)}</span>
+          <span className="font-semibold">{files.length} files{copied.length !== files.length ? ` (${files.length - copied.length} from your folder)` : ''} · {mb(total)} in this browser</span>
           {quota && <span className="text-sm text-dim">{mb(quota.quota - quota.usage)} free in this browser</span>}
           <input aria-label="Search files" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} className="ml-auto w-48" />
           {files.some((f) => f.gainDb === undefined) && (
@@ -116,17 +117,19 @@ export default function Library() {
           </button>
         </div>
         {files.length === 0
-          ? <p className="py-10 text-center text-dim">No files yet. Add MP3, M4A, WAV, OGG or FLAC files you own.</p>
+          ? <p className="py-10 text-center text-dim">No files yet. Link your music folder, or add MP3, M4A, WAV, OGG or FLAC files you own.</p>
           : (
             <ul className="grid grid-cols-1 gap-1 text-sm">
               {shown.map((f) => (
                 <li key={f.id} className="flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-booth-2">
                   <input type="checkbox" aria-label={`Select ${f.title}`} checked={selected.has(f.id)} onChange={() => toggle(f.id)} />
                   <span className="min-w-0 flex-1 truncate"><span className="font-semibold">{f.title}</span> <span className="text-dim">· {f.artist || 'Unknown artist'}</span></span>
-                  <span className="hidden truncate text-xs text-dim md:inline md:max-w-56">{f.name}</span>
+                  <span className="hidden truncate text-xs text-dim md:inline md:max-w-56" title={f.path}>{f.path ? `📁 ${f.path}` : f.name}</span>
                   <span className="tabular-nums text-dim">{formatTime(f.durationMs)}</span>
                   <span className="w-16 text-right tabular-nums text-dim">{mb(f.size)}</span>
-                  <button type="button" className="px-1.5 text-dim hover:text-deck-b" aria-label={`Remove ${f.title}`} onClick={() => remove(f)}>✕</button>
+                  {f.path
+                    ? <span className="w-6" aria-hidden />
+                    : <button type="button" className="px-1.5 text-dim hover:text-deck-b" aria-label={`Remove ${f.title}`} onClick={() => remove(f)}>✕</button>}
                 </li>
               ))}
             </ul>

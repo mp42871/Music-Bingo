@@ -27,6 +27,8 @@ import { Readiness } from '../components/Readiness';
 import { useOnline } from '../../app/online';
 import { useSpotify } from '../../app/spotifyStore';
 import { listAudio } from '../../db/audio';
+import { OfflinePrepDialog } from '../components/OfflinePrepDialog';
+import { FolderAccessBar } from '../components/FolderAccessBar';
 import { RemoteDialog, useRemoteConnected } from '../console/RemoteDialog';
 import { listenRemote } from '../../game/remoteHost';
 
@@ -47,8 +49,11 @@ export default function Console() {
   const [showRemote, setShowRemote] = useState(false);
   const remoteConnected = useRemoteConnected();
   const [fileIds, setFileIds] = useState<Set<string>>(new Set());
+  const [folderIds, setFolderIds] = useState<Set<string>>(new Set());
+  const [prep, setPrep] = useState(false);
+  const loadFiles = () => listAudio().then((fs) => { setFileIds(new Set(fs.map((f) => f.id))); setFolderIds(new Set(fs.filter((f) => f.path).map((f) => f.id))); }).catch(() => {});
   const online = useOnline();
-  useEffect(() => { listAudio().then((fs) => setFileIds(new Set(fs.map((f) => f.id)))).catch(() => {}); }, []);
+  useEffect(() => { void loadFiles(); }, []);
 
   useEffect(() => {
     let alive = true;
@@ -175,6 +180,7 @@ export default function Console() {
           <button type="button" className="btn btn-a" onClick={async () => { await useGame.getState().persist(); update.apply(); }}>Update now</button>
         </div>
       )}
+      <FolderAccessBar needed={[...songs.values()].some((s) => !!s.fileId && folderIds.has(s.fileId))} />
       {!g.live.code && g.live.error && (
         <div role="alert" aria-label="Live play problem" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-peak/60 bg-peak/10 px-4 py-3">
           <p className="flex-1"><strong>Phones can’t join yet.</strong> {g.live.error}</p>
@@ -293,7 +299,10 @@ export default function Console() {
           <GamePlan printed={cardSet?.cards.map((c) => c.number) ?? []} inPlay={game.inPlay} firstBingoAt={game.firstBingoAt}
             plan={g.plan} callsSoFar={game.calls.length} onSave={(p) => void g.setPlan(p)} />
           <div className="panel p-4">
-            <h2 className="mb-2 font-bold">Offline</h2>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h2 className="font-bold">Offline</h2>
+              {cardSet && <button type="button" className="btn text-sm" onClick={() => setPrep(true)}>Get ready for offline</button>}
+            </div>
             <Readiness compact songs={[...(cur && cs.phase !== 'done' ? [cur] : []), ...upcoming.map((id) => songs.get(id)!).filter(Boolean)]}
               fileIds={fileIds} online={online}
               appCached={typeof navigator !== 'undefined' && !!navigator.serviceWorker?.controller}
@@ -329,6 +338,9 @@ export default function Console() {
         <JoinQr onClose={() => setShowJoin(false)}
           live={g.live.code ? { code: g.live.code, joinUrl: g.live.joinUrl!, site: g.live.typed ? g.live.site : '' } : null}
           phoneUrl={g.cardSet ? phoneUrl(setPhoneDef(g.cardSet)) : null} />
+      )}
+      {prep && cardSet && (
+        <OfflinePrepDialog set={cardSet} onLinked={() => { void g.reloadFileLinks(); void loadFiles(); }} onClose={() => { setPrep(false); void g.reloadFileLinks(); void loadFiles(); }} />
       )}
       {showRemote && <RemoteDialog onClose={() => setShowRemote(false)} />}
       {checking !== null && <ClaimPanel initial={checking === 'open' ? null : checking} onClose={() => setChecking(null)} />}

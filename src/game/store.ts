@@ -14,7 +14,7 @@ import { planOrder } from '../core/plan';
 import { parseCardRange } from '../core/cardEdit';
 import { getCardSet, getGame, getSetting, saveGame, setSetting } from '../db/repo';
 import { mergeWinners, withoutWinner, withWinner } from '../core/winners';
-import { liveSongsFor } from './liveSongs';
+import { fileLinksFor, liveSongsFor } from './liveSongs';
 import { withLatestFiles } from '../core/offline';
 import { getAccessToken } from '../spotify/auth';
 import { liveBackend, encodeProject, hostProject, siteProject } from '../live/config';
@@ -123,6 +123,8 @@ interface GameStore {
   /** Game extras: draw one of this round's winners at random. */
   tieBreak(): Promise<number | null>;
   finish(): Promise<void>;
+  /** Music files were linked (e.g. by Get ready for offline): pick the new links up without reloading. */
+  reloadFileLinks(): Promise<void>;
   /** Host remote: the secret phones use to control this game (undefined switches remotes off). */
   setRemoteKey(key: string | undefined): Promise<void>;
   markOrderSaved(): Promise<void>;
@@ -240,7 +242,7 @@ export const useGame = create<GameStore>((set, get) => ({
     if (!stored) return false;
     const cardSet = (await getCardSet(stored.cardSetId)) ?? null;
     // Pick up music files linked in the playlist(s) since the cards were made.
-    const live = await liveSongsFor(cardSet ?? { poolId: stored.pool.id });
+    const live = cardSet ? await fileLinksFor(cardSet) : await liveSongsFor({ poolId: stored.pool.id });
     const game = { ...stored, pool: { ...stored.pool, songs: withLatestFiles(stored.pool.songs, live) } };
     const songs = new Map(game.pool.songs.map((s) => [s.id, s]));
     set({ songs });
@@ -424,6 +426,18 @@ export const useGame = create<GameStore>((set, get) => ({
     await backend?.close(code).catch(() => {});
   },
   dismissClaim(id) { set((st) => ({ live: { ...st.live, claims: st.live.claims.filter((c) => c.id !== id) } })); },
+  async reloadFileLinks() {
+    const { game, songs } = get();
+    if (!game) return;
+    const cardSet = await getCardSet(game.cardSetId);
+    const live = cardSet ? await fileLinksFor(cardSet) : await liveSongsFor({ poolId: game.pool.id });
+    const latest = withLatestFiles(game.pool.songs, live);
+    // Update in place too: the controller shares this map.
+    for (const s of latest) songs.set(s.id, s);
+    const cur = get().game;
+    if (cur?.id !== game.id) return;
+    set({ game: { ...cur, pool: { ...cur.pool, songs: latest } }, songs: new Map(songs) });
+  },
   async setRemoteKey(key) {
     const g = get().game;
     if (!g) return;
@@ -456,6 +470,7 @@ export function roundMasks(g: Game, size: 3 | 4 | 5) {
 function broadcast() {
   const { game, cs, songs, revealed, showQr, cardSet, hintLevel } = useGame.getState();
   if (!channel || !game || !cs) return;
+  const online = useNet.getState().online;
   const r = currentRound(game);
   const cur = cs.currentId ? songs.get(cs.currentId) : undefined;
   const style = { ...DEFAULT_STYLE, ...cardSet?.style };
@@ -467,11 +482,12 @@ function broadcast() {
     pattern: r ? patternName(r.patternId) : '', round: game.rounds.length,
     revealed: revealed && cur ? { title: songLabel(cur), artist: cur.artist, art: cur.artUrl } : null,
     ...songExtras(game, cs, cur, hintLevel),
-    phoneUrl: showQr && cardSet ? cachedPhoneUrl(cardSet) : undefined,
-    showQr, winners: r?.winners.length ?? 0,
+    // Offline play is paper cards only: no phone QR or join details while this computer is offline.
+    phoneUrl: showQr && online && cardSet ? cachedPhoneUrl(cardSet) : undefined,
+    showQr: showQr && online, winners: r?.winners.length ?? 0,
     ended: game.status === 'finished', totalWinners: game.rounds.reduce((n, x) => n + x.winners.length, 0),
     ...extrasForScreen(game, cs, songs),
-    live: useGame.getState().live.code ? { code: useGame.getState().live.code!, joinUrl: useGame.getState().live.joinUrl!, site: useGame.getState().live.typed ? useGame.getState().live.site : '' } : undefined,
+    live: online && useGame.getState().live.code ? { code: useGame.getState().live.code!, joinUrl: useGame.getState().live.joinUrl!, site: useGame.getState().live.typed ? useGame.getState().live.site : '' } : undefined,
   };
   try { channel.postMessage(msg); } catch { /* window closed */ }
   pushLiveExtra();
@@ -602,3 +618,6 @@ export function songExtras(game: Game, cs: ControllerState, cur: Song | undefine
   const n = hintCount(hintLevel, game.settings.hintEverySec ?? 0, cs.clipElapsedMs, all.length);
   return { shown, hints: n ? all.slice(0, n) : undefined };
 }
+
+// Going offline (or back online) changes what the players' screen shows.
+useNet.subscribe((s, prev) => { if (s.online !== prev.online) broadcast(); });

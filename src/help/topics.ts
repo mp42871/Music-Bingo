@@ -116,13 +116,17 @@ During the game the DJ screen shows **Play it now in your music app** with the t
   {
     id: 'music-files', group: 'Music', title: 'Music files you own',
     body: `
-[Music files](/library) stores MP3, M4A, WAV, OGG or FLAC files inside this browser, so songs play with no internet.
+[Music files](/library) plays MP3, M4A, WAV, OGG or FLAC files you own, so songs play with no internet. Two ways in:
 
-- **Link them to songs:** in a playlist press **Link music files**. Each file is matched by title and artist; check the matches and press apply.
+- **Link a folder** (Chrome or Edge on a computer): pick the folder where you keep your music. Songs play straight from it — nothing is copied into the browser, and subfolders are included. Added or moved songs? Press **Rescan folder**. Chrome may ask on a later visit to read the folder again: press **Allow** (no internet needed).
+- **Add files** (any browser): copies files into this browser. They use the browser’s storage and are lost if you clear its data.
+
+Then:
+- **Link them to songs:** in a playlist press **Link music files**, or on a game use **Get ready for offline**. Each file is matched by title and artist.
 - **Make a playlist from files:** on the Music files page, pick files and make a playlist straight from them.
 - Older or quiet recordings can be evened out with **Level volume of older files**.
 
-Music files stay on this computer — they aren’t in backups, and other computers don’t have them.
+Backups remember which file in your folder each song uses (not the music itself). On another computer, link the same folder and the songs reconnect. Copied files aren’t in backups.
 `,
   },
   {
@@ -130,13 +134,13 @@ Music files stay on this computer — they aren’t in backups, and other comput
     body: `
 Spotify and YouTube can’t stream without internet, so offline games use **your music files**, **songs you play yourself**, or both.
 
-Before the event, while online:
-1. Open the app on the laptop you’ll use (it saves itself), or **Install** it.
-2. Add music files and press **Link music files** in each playlist.
-3. For songs without a file: on the DJ screen, press **Save call order to Spotify**, then download that playlist in the Spotify app with shuffle off and step through it in time with the game.
-4. The game setup and the DJ screen’s **Offline** panel say how many songs will play automatically.
+Before the event, at home with the internet on, on the laptop you’ll take:
+1. Open the app (it saves itself), or **Install** it.
+2. On [Music files](/library), **Link a folder** with your music (Chrome or Edge), or **Add files**.
+3. On the Play page (after picking the cards) or in the DJ screen’s **Offline** panel, press **Get ready for offline**. It links every song it can to your files, lets you pick a file for the rest (or leave them for you to play yourself), evens out the volume, saves the album art and checks the app is saved. It ends with how many songs will play by themselves.
+4. Optional, for songs without a file: on the DJ screen, press **Save call order to Spotify**, then download that playlist in the Spotify app with shuffle off and step through it in time with the game.
 
-At the venue, songs with a file play with every control; the others show **Play now in Spotify** (or in your music app) and wait for **Played**. Phones need the players’ own data connection.
+At the venue, songs with a file play with every control; the others show which song to play and wait for **Played**. If Chrome asks to read your music folder again, press **Allow** at the top of the DJ screen. Offline play is paper cards only: the phone QR code is hidden on the players’ screen while the laptop is offline. The players’ screen still works (it’s a second window on the laptop), and cards are checked by number or with the laptop’s camera.
 `,
   },
   {

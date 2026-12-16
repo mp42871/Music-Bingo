@@ -665,3 +665,44 @@ describe('host remote', () => {
     expect(await screen.findByText(/isn’t set up here/)).toBeInTheDocument();
   });
 });
+
+describe('offline', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  test('a game using the music folder asks to allow it when Chrome wants the OK again', async () => {
+    const { memoryFolderTable, fakeFolder, mp3 } = await import('../../test/fakeFolder');
+    const { linkFolder } = await import('../../audio/folder');
+    memoryFolderTable();
+    await linkFolder(fakeFolder('Music', { 'x.mp3': mp3('x.mp3') }, { state: 'prompt' }));
+    await db.audio.put({ id: 'ff', name: 'x.mp3', path: 'x.mp3', title: 'X', artist: '', durationMs: 1, size: 3, type: 'audio/mpeg', addedAt: 1 });
+    await repo.savePool({ ...pool, songs: pool.songs.map((s, i) => (i === 0 ? { ...s, fileId: 'ff' } : s)) });
+    await setup();
+    const bar = await screen.findByRole('alert', { name: 'Music folder' });
+    expect(bar).toHaveTextContent('Allow your music folder “Music”.');
+    await userEvent.click(within(bar).getByRole('button', { name: 'Allow' }));
+    await waitFor(() => expect(screen.queryByRole('alert', { name: 'Music folder' })).toBeNull());
+  });
+
+  test('the players’ screen hides the phone QR while this computer is offline', async () => {
+    const { useNet } = await import('../../app/online');
+    const msgs: { showQr?: boolean; phoneUrl?: string }[] = [];
+    const ch = new BroadcastChannel('music-bingo-audience');
+    ch.onmessage = (e) => msgs.push(e.data);
+    try {
+      await setup();
+      await waitFor(() => expect(msgs.at(-1)?.showQr).toBe(true));
+      act(() => useNet.setState({ online: false }));
+      await waitFor(() => expect(msgs.at(-1)?.showQr).toBe(false));
+      expect(msgs.at(-1)?.phoneUrl).toBeUndefined();
+      act(() => useNet.setState({ online: true }));
+      await waitFor(() => expect(msgs.at(-1)?.showQr).toBe(true));
+    } finally { ch.close(); useNet.setState({ online: true }); }
+  });
+
+  test('Get ready for offline opens from the DJ screen', async () => {
+    await setup();
+    await userEvent.click(screen.getByRole('button', { name: 'Get ready for offline' }));
+    const dlg = await screen.findByRole('dialog', { name: 'Get ready for offline' });
+    expect(await within(dlg).findByText(/^\d+ of \d+ songs play from your music\.$/)).toBeInTheDocument();
+  });
+});
