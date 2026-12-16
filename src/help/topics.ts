@@ -360,6 +360,7 @@ All off until you turn them on in [Settings](/settings) → **Game extras**:
 - **Tie-breaker draw** — with several winners, draws one at random on the players’ screen.
 - **Info on phones** — hints, the artist/title you show, and recent songs on players’ phones.
 - **Easy mode** — phones highlight squares for songs already played (players still tap to daub).
+- **Fastest Ear** — phones time how fast players daub each song. Between songs the players’ screen shows who spotted it first (“⚡ Jordan spotted it in 1.6s!”) and each phone shows its own time and place. It only times while nothing gives the song away: the race ends at the first hint or **Reveal**, and doesn’t run while the players’ screen shows the title or artist. Pausing stops the clock. A phone that taps 3 wrong squares sits that song out. It needs live play, so it doesn’t run offline. If you use your own live-play server, run its setup script again first.
 - **Tonight’s playlist** — when you end a game, the songs played are saved as a Spotify playlist with a QR code guests can scan (Spotify songs only).
 `,
   },
@@ -401,6 +402,8 @@ Players can play on their phones — alongside printed cards or instead of them.
 
 Phones keep working through short connection drops, follow you to the next game automatically, and show **Game over** at the end.
 
+With [Fastest Ear](?t=extras) on, phones also race to daub each song — the quickest is shown on the players’ screen between songs.
+
 Limits: one phone per card, up to 8 cards per phone and 300 players per game. Live games are removed after 2 days.
 `,
   },
@@ -408,6 +411,8 @@ Limits: one phone per card, up to 8 cards per phone and 300 players per game. Li
     id: 'own-supabase', group: 'Phones (live play)', title: 'Using your own live-play server (advanced)',
     body: `
 Live play uses a shared free service built in to the site. If you’d rather use your own, create a free Supabase project and follow **Settings → Live play (phones) → Advanced: use your own Supabase project**: run the setup script, turn on **Anonymous sign-ins**, paste the project URL and publishable key, then **Test connection**.
+
+When an update adds live-play features (such as [Fastest Ear](?t=extras)), copy the setup script again and run it in your project — it’s safe to run more than once.
 
 Never paste a “secret” or “service_role” key — only the publishable (anon) key.
 `,
