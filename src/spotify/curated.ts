@@ -1,16 +1,14 @@
 import { normalizeTitle } from '../core/io';
+import { parseList } from '../core/lists/parse';
 import type { Song } from '../core/types';
 import { getSetting, setSetting } from '../db/repo';
 import type { SpotifyApi } from './api';
 
 export interface CuratedLine { artist: string; title: string }
 
-/** "Artist - Title" per line. */
+/** "Artist - Title" per line (a year or explicit mark after " | " is ignored here). */
 export function parseCurated(text: string): CuratedLine[] {
-  return text.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
-    const i = l.indexOf(' - ');
-    return i < 0 ? { artist: '', title: l } : { artist: l.slice(0, i).trim(), title: l.slice(i + 3).trim() };
-  });
+  return parseList(text).map(({ artist, title }) => ({ artist, title }));
 }
 
 const VERSION_NOISE = /\b(live|karaoke|instrumental|cover|remix|acoustic|demo|re-?recorded|tribute|in the style of|originally performed)\b/i;
