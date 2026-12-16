@@ -1,3 +1,86 @@
+/** Fastest Ear (also applied on its own to the built-in project). Safe to run again. */
+export const FASTEST_EAR_SQL = `
+-- Fastest Ear: the host times each song's race; phones report daubs, stamped with the race time.
+create table if not exists live_races (
+  code text not null references live_games(code) on delete cascade,
+  song int not null,
+  started_at timestamptz not null default now(),
+  paused_at timestamptz,
+  paused_ms int not null default 0,
+  ended_at timestamptz,
+  primary key (code, song)
+);
+create table if not exists live_daubs (
+  id bigint generated always as identity primary key,
+  code text not null references live_games(code) on delete cascade,
+  card_number int not null,
+  cell int not null check (cell between 0 and 48),
+  song int,
+  artist text check (char_length(artist) <= 200),
+  is_on boolean not null,
+  device text not null,
+  created_at timestamptz not null default now(),
+  race int,
+  race_ms int
+);
+create index if not exists live_daubs_race on live_daubs (code, race);
+create index if not exists live_daubs_device on live_daubs (code, device, created_at);
+-- Which song is racing stays private (phones could look it up instead of listening); only the host reads daubs.
+revoke all on public.live_races from anon, authenticated;
+revoke insert, update, delete on public.live_daubs from anon, authenticated;
+grant select on public.live_daubs to authenticated;
+alter table live_races enable row level security;
+alter table live_daubs enable row level security;
+drop policy if exists "host reads daubs" on live_daubs;
+create policy "host reads daubs" on live_daubs for select to authenticated
+  using (exists (select 1 from live_games g where g.code = live_daubs.code and g.host = auth.uid()));
+
+-- The host starts, pauses, resumes and ends a song's race: 'ok' or 'not_host'. Starting one ends any other.
+create or replace function race_step(p_code text, p_song int, p_step text) returns text
+language plpgsql security definer set search_path = public as $fn$
+begin
+  if not exists (select 1 from live_games where code = p_code and host = auth.uid()) then return 'not_host'; end if;
+  if p_step = 'start' then
+    update live_races set ended_at = now() where code = p_code and ended_at is null;
+    update live_daubs set race = null where code = p_code and race = p_song;
+    insert into live_races (code, song) values (p_code, p_song)
+      on conflict (code, song) do update set started_at = now(), paused_at = null, paused_ms = 0, ended_at = null;
+  elsif p_step = 'pause' then
+    update live_races set paused_at = now() where code = p_code and song = p_song and ended_at is null and paused_at is null;
+  elsif p_step = 'resume' then
+    update live_races set paused_ms = paused_ms + (extract(epoch from now() - paused_at) * 1000)::int, paused_at = null
+      where code = p_code and song = p_song and ended_at is null and paused_at is not null;
+  elsif p_step = 'end' then
+    update live_races set ended_at = now() where code = p_code and song = p_song and ended_at is null;
+  end if;
+  return 'ok';
+end $fn$;
+
+-- A phone daubs (or un-daubs) a square on a card it holds. Always 'ok': it never says whether the daub was right.
+-- More than 120 daubs a minute from one phone are ignored.
+create or replace function daub_card(p_code text, p_card int, p_cell int, p_song int, p_artist text, p_on boolean, p_device text) returns text
+language plpgsql security definer set search_path = public as $fn$
+declare
+  d text := md5(p_device);
+  r record;
+begin
+  if not exists (select 1 from live_games where code = p_code and status = 'open') then return 'ok'; end if;
+  if not exists (select 1 from live_players where code = p_code and card_number = p_card and device = d) then return 'ok'; end if;
+  if (select count(*) from live_daubs where code = p_code and device = d and created_at > now() - interval '1 minute') >= 120 then return 'ok'; end if;
+  select song, started_at, paused_at, paused_ms into r from live_races where code = p_code and ended_at is null limit 1;
+  insert into live_daubs (code, card_number, cell, song, artist, is_on, device, race, race_ms)
+  values (p_code, p_card, p_cell, p_song, left(p_artist, 200), p_on, d, r.song,
+    case when r.song is null then null
+      else greatest(0, (extract(epoch from coalesce(r.paused_at, now()) - r.started_at) * 1000)::int - r.paused_ms) end);
+  return 'ok';
+end $fn$;
+
+revoke all on function race_step(text, int, text) from public;
+revoke all on function daub_card(text, int, int, int, text, boolean, text) from public;
+grant execute on function race_step(text, int, text) to authenticated;
+grant execute on function daub_card(text, int, int, int, text, boolean, text) to anon, authenticated;
+`;
+
 /** One-time setup script the host pastes into Supabase → SQL Editor. Safe to run again. */
 export const SETUP_SQL = `-- Music Bingo live play
 create table if not exists live_games (
@@ -150,4 +233,4 @@ do $$ begin
     alter publication supabase_realtime add table live_claims;
   end if;
 end $$;
-`;
+` + FASTEST_EAR_SQL;

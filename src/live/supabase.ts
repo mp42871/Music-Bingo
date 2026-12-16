@@ -6,7 +6,7 @@ import type { RemoteMsg } from './remote';
 const friendly = (e: { message?: string } | null, fallback: string) =>
   new Error(
     /too_many_games/.test(e?.message ?? '') ? 'You’ve started a lot of live games in the last two days — they clear out after two days. Try again later.'
-      : /join_card|claim_card|leave_card|schema cache|column/.test(e?.message ?? '') ? 'Live play needs the newest setup script — copy it from Settings → Live play and run it again in Supabase → SQL Editor.'
+      : /join_card|claim_card|leave_card|daub_card|race_step|live_daubs|schema cache|column/.test(e?.message ?? '') ? 'Live play needs the newest setup script — copy it from Settings → Live play and run it again in Supabase → SQL Editor.'
       : e?.message?.includes('relation') ? 'Live play isn’t set up yet — run the setup script in Supabase (Settings → Live play).'
       : e?.message?.includes('permission denied') ? 'Supabase is blocking access — run the latest setup script again in Supabase → SQL Editor (Settings → Live play → Copy setup script).'
         : e?.message || fallback,
@@ -105,6 +105,29 @@ export function createSupabaseBackend(url: string, key: string): LiveBackend {
       const { data, error } = await sb.rpc('claim_card', { p_code: code, p_card: cardNumber, p_name: name || '', p_device: device });
       if (error) throw friendly(error, 'Couldn’t send your BINGO — check your connection and try again.');
       if (data !== 'ok') throw new Error(LIVE_REFUSALS[data as string]?.(cardNumber) ?? 'Couldn’t send your BINGO — try again.');
+    },
+    async daub(code, cardNumber, cell, what, on, device) {
+      const { error } = await sb.rpc('daub_card', {
+        p_code: code, p_card: cardNumber, p_cell: cell, p_song: what.song ?? null, p_artist: what.artist ?? null, p_on: on, p_device: device,
+      });
+      if (error) throw friendly(error, 'Couldn’t send that daub.');
+    },
+    async race(code, song, step) {
+      await ensureHost();
+      const { data, error } = await sb.rpc('race_step', { p_code: code, p_song: song, p_step: step });
+      if (error) throw friendly(error, 'Fastest Ear couldn’t reach live play.');
+      if (data !== 'ok') throw new Error('Only this game’s host can run Fastest Ear.');
+    },
+    async raceDaubs(code, song) {
+      const { data, error } = await sb.from('live_daubs').select('id,card_number,cell,song,artist,is_on,device,race_ms').eq('code', code).eq('race', song).order('id');
+      if (error) throw friendly(error, 'Fastest Ear couldn’t read the daubs.');
+      return (data ?? []).map((r: { id: number; card_number: number; cell: number; song: number | null; artist: string | null; is_on: boolean; device: string; race_ms: number | null }) => ({
+        id: r.id, card: r.card_number, cell: r.cell, song: r.song, artist: r.artist, on: r.is_on, device: r.device, ms: r.race_ms ?? 0,
+      }));
+    },
+    async playerNames(code) {
+      const { data } = await sb.from('live_players').select('card_number,name').eq('code', code);
+      return Object.fromEntries((data ?? []).filter((r: { name: string | null }) => r.name).map((r: { card_number: number; name: string }) => [r.card_number, r.name]));
     },
     remote(secret, onMsg, onStatus) {
       // A broadcast channel nobody can find without the secret. Nothing is stored in the database.

@@ -1,12 +1,21 @@
 import type { PhoneDef } from '../core/phone';
 import { LIVE_REFUSALS, randomCode, type LiveBackend, type LiveClaim, type LiveExtra } from './types';
 import type { RemoteMsg } from './remote';
+import type { RaceDaub } from '../core/ear';
 
 /** Host-remote rooms, shared by every fake backend (like one real live-play project). */
 const rooms = new Map<string, Set<(m: RemoteMsg) => void>>();
 
 /** In-memory live backend shared by host and players (tests, and a single-browser demo). */
-export function createFakeBackend(): LiveBackend & { claims: LiveClaim[]; players: { code: string; cardNumber: number; name: string; device: string }[] } {
+export function createFakeBackend(opts: { now?: () => number } = {}): LiveBackend & {
+  claims: LiveClaim[]; players: { code: string; cardNumber: number; name: string; device: string }[];
+  daubs: (RaceDaub & { code: string; race: number | null })[];
+} {
+  const now = opts.now ?? Date.now;
+  // Fastest Ear: one race per game code at a time; daubs stamped with the race time.
+  const races = new Map<string, { song: number; start: number; pausedAt: number | null; pausedMs: number; ended: boolean }>();
+  const daubs: (RaceDaub & { code: string; race: number | null })[] = [];
+  let daubId = 0;
   const games = new Map<string, { title: string; def: PhoneDef; status: 'open' | 'closed'; extra?: LiveExtra }>();
   const players: { code: string; cardNumber: number; name: string; device: string }[] = [];
   const count = (code: string) => { for (const w of watchers) if (w.code === code) w.on.players(players.filter((p) => p.code === code).map((p) => p.cardNumber)); };
@@ -14,7 +23,7 @@ export function createFakeBackend(): LiveBackend & { claims: LiveClaim[]; player
   const watchers = new Set<{ code: string; on: { players(cards: number[]): void; claim(c: LiveClaim): void } }>();
   let id = 0;
   return {
-    claims, players,
+    claims, players, daubs,
     async publish(title, def, reuse) {
       const code = reuse && games.has(reuse) ? reuse : (() => { let c; do c = randomCode(); while (games.has(c)); return c; })();
       games.set(code, { title, def, status: 'open' });
@@ -53,6 +62,34 @@ export function createFakeBackend(): LiveBackend & { claims: LiveClaim[]; player
       const c = { id: String(++id), code, cardNumber, name, at: Date.now() };
       claims.push(c);
       for (const w of watchers) if (w.code === code) w.on.claim(c);
+    },
+    async daub(code, cardNumber, cell, what, on, device) {
+      if (games.get(code)?.status !== 'open') return;
+      if (!players.some((p) => p.code === code && p.cardNumber === cardNumber && p.device === device)) return;
+      const r = races.get(code);
+      const open = r && !r.ended ? r : null;
+      daubs.push({
+        id: ++daubId, code, card: cardNumber, cell, song: what.song ?? null, artist: what.artist ?? null, on, device: `#${device}`,
+        race: open?.song ?? null, ms: open ? Math.max(0, (open.pausedAt ?? now()) - open.start - open.pausedMs) : 0,
+      });
+    },
+    async race(code, song, step) {
+      const r = races.get(code);
+      if (step === 'start') {
+        for (const x of daubs) if (x.code === code && x.race === song) x.race = null;
+        races.set(code, { song, start: now(), pausedAt: null, pausedMs: 0, ended: false });
+        return;
+      }
+      if (!r || r.song !== song || r.ended) return;
+      if (step === 'pause' && r.pausedAt === null) r.pausedAt = now();
+      if (step === 'resume' && r.pausedAt !== null) { r.pausedMs += now() - r.pausedAt; r.pausedAt = null; }
+      if (step === 'end') r.ended = true;
+    },
+    async raceDaubs(code, song) {
+      return daubs.filter((x) => x.code === code && x.race === song).map(({ code: _c, race: _r, ...x }) => x);
+    },
+    async playerNames(code) {
+      return Object.fromEntries(players.filter((p) => p.code === code && p.name).map((p) => [p.cardNumber, p.name]));
     },
     remote(secret, onMsg, onStatus) {
       const room = rooms.get(secret) ?? new Set();

@@ -23,3 +23,13 @@ test('limits keep the free project from being filled (sizes, games per host, pla
   expect(SETUP_SQL).toMatch(/>= 300 then return 'full'/);
   expect(SETUP_SQL).toMatch(/>= 8 then return 'too_many_cards'/);
 });
+
+test('Fastest Ear: races are private, daubs readable only by the host, phones daub only through the function', () => {
+  expect(SETUP_SQL).toContain('create table if not exists live_races');
+  expect(SETUP_SQL).toContain('revoke all on public.live_races from anon, authenticated');
+  expect(SETUP_SQL).toContain('revoke insert, update, delete on public.live_daubs from anon, authenticated');
+  expect(SETUP_SQL).toContain('grant execute on function daub_card(text, int, int, int, text, boolean, text) to anon, authenticated');
+  expect(SETUP_SQL).toContain('grant execute on function race_step(text, int, text) to authenticated');
+  expect(SETUP_SQL).toMatch(/>= 120 then return 'ok'/);
+  expect(SETUP_SQL).toContain('create policy "host reads daubs" on live_daubs');
+});

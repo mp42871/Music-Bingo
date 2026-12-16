@@ -1,5 +1,6 @@
 import type { PhoneDef } from '../core/phone';
 import type { RemoteLink, RemoteMsg } from './remote';
+import type { RaceDaub } from '../core/ear';
 
 export interface LiveGame { code: string; title: string; def: PhoneDef; status: 'open' | 'closed'; extra?: LiveExtra }
 
@@ -12,6 +13,8 @@ export interface LiveExtra {
   called?: number[];
   /** Tonight's playlist link, at the end. */
   takeHome?: string;
+  /** Fastest Ear is on (phones report daubs). `last`: the latest judged race, as [ms, rank] by card number. */
+  ear?: { last?: { at: number; cards: Record<string, [ms: number, rank: number]> } };
 }
 export interface LiveClaim { id: string; code: string; cardNumber: number; name: string; at: number }
 
@@ -37,6 +40,14 @@ export interface LiveBackend {
   leave(code: string, cardNumber: number, device: string): Promise<void>;
   /** Only the phone holding the card can claim with it. */
   claim(code: string, cardNumber: number, name: string, device: string): Promise<void>;
+  /** Fastest Ear, phones: a daub (on) or un-daub on a card this phone holds. Says nothing about whether it was right. */
+  daub(code: string, cardNumber: number, cell: number, what: { song?: number; artist?: string }, on: boolean, device: string): Promise<void>;
+  /** Fastest Ear, host: start, pause, resume or end the race for a song (its index in the phones' song list). */
+  race(code: string, song: number, step: 'start' | 'pause' | 'resume' | 'end'): Promise<void>;
+  /** Fastest Ear, host: the daubs that arrived during a race, oldest first. */
+  raceDaubs(code: string, song: number): Promise<RaceDaub[]>;
+  /** The name each phone gave, by card number (cards with no name left out). */
+  playerNames(code: string): Promise<Record<number, string>>;
   /** Host remote: a relay between the DJ screen and the phones that know `secret` (never echoes to the sender). */
   remote(secret: string, onMsg: (m: RemoteMsg) => void, onStatus?: (ok: boolean) => void): RemoteLink;
 }
