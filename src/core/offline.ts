@@ -43,6 +43,17 @@ export function matchFiles(songs: Song[], files: AudioFile[]) {
   return { matched, ambiguous, unmatchedSongs, unusedFiles: files.filter((f) => !used.has(f.id)).map((f) => f.id) };
 }
 
+/** Apply chosen file links (null = no file) to songs. A song typed in by hand takes the file's length. */
+export function applyLinks(songs: Song[], links: Record<string, string | null>, files: AudioFile[]): Song[] {
+  return songs.map((s) => {
+    if (!(s.id in links)) return s;
+    const f = links[s.id];
+    if (f) return { ...s, fileId: f, ...(!s.durationMs ? { durationMs: files.find((a) => a.id === f)?.durationMs ?? 0 } : {}) };
+    const { fileId: _x, ...rest } = s; void _x;
+    return rest;
+  });
+}
+
 export const isFileOnly = (s: Song) => s.id.startsWith('file:');
 
 export function pickSource(song: Song, policy: ClipSettings['source'], ctx: { online: boolean; spotifyReady: boolean }): Source {

@@ -11,6 +11,7 @@ import { ImportDialog } from '../components/ImportDialog';
 import { mergeFromSources } from '../../core/spotifyImport';
 import { useOnline } from '../../app/online';
 import { LinkFilesDialog } from '../components/LinkFilesDialog';
+import { applyLinks } from '../../core/offline';
 import { listAudio } from '../../db/audio';
 import type { AudioFile } from '../../core/types';
 import { SearchPanel } from '../components/SearchPanel';
@@ -252,13 +253,8 @@ export default function PoolEditor() {
       {linking && (
         <LinkFilesDialog songs={pool.songs.filter((s) => !s.id.startsWith('file:'))} files={linking} onClose={() => setLinking(null)}
           onApply={(links) => {
-            update((p) => ({ ...p, songs: p.songs.map((s) => {
-              if (!(s.id in links)) return s;
-              const f = links[s.id];
-              // Songs typed in by hand have no length; the music file knows it (start points and clips need it).
-              if (f) return { ...s, fileId: f, ...(!s.durationMs ? { durationMs: linking.find((a) => a.id === f)?.durationMs ?? 0 } : {}) };
-              const { fileId: _x, ...rest } = s; void _x; return rest;
-            }) }));
+            // Songs typed in by hand have no length; the music file knows it (start points and clips need it).
+            update((p) => ({ ...p, songs: applyLinks(p.songs, links, linking) }));
             const n = Object.values(links).filter(Boolean).length;
             flash(`${n} song${n === 1 ? '' : 's'} linked to music files.`);
           }} />
