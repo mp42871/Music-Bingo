@@ -181,7 +181,8 @@ export default function Console() {
         </div>
       )}
       <FolderAccessBar needed={[...songs.values()].some((s) => !!s.fileId && folderIds.has(s.fileId))} />
-      {!g.live.code && g.live.error && (
+      {/* Offline games are paper cards only, so a phone problem isn't worth a warning then. */}
+      {online && !g.live.code && g.live.error && (
         <div role="alert" aria-label="Live play problem" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-peak/60 bg-peak/10 px-4 py-3">
           <p className="flex-1"><strong>Phones can’t join yet.</strong> {g.live.error}</p>
           <button type="button" className="btn btn-a" onClick={() => void g.goLive()}>Try again</button>

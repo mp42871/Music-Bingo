@@ -253,8 +253,14 @@ test('when live play fails, the console explains why and can try again', async (
   await setup();
   const banner = await screen.findByRole('alert', { name: 'Live play problem' });
   expect(banner).toHaveTextContent(/Supabase is blocking access/);
+  // Offline, games are paper cards only, so the phone warning steps aside.
+  const { useNet } = await import('../../app/online');
+  act(() => useNet.setState({ online: false }));
+  expect(screen.queryByRole('alert', { name: 'Live play problem' })).not.toBeInTheDocument();
+  act(() => useNet.setState({ online: true }));
+  const again = await screen.findByRole('alert', { name: 'Live play problem' });
   fail = false;
-  await userEvent.click(within(banner).getByRole('button', { name: 'Try again' }));
+  await userEvent.click(within(again).getByRole('button', { name: 'Try again' }));
   expect(await screen.findByText(/Live: \d{4}/)).toBeInTheDocument();
   setLiveBackend(undefined);
 });

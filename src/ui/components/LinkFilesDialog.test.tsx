@@ -14,9 +14,11 @@ test('groups songs and applies links', async () => {
   expect(screen.getByText(/Matched \(1\)/)).toBeInTheDocument();
   expect(screen.getByText(/Pick one \(1\)/)).toBeInTheDocument();
   expect(screen.getByText(/No file \(1\)/)).toBeInTheDocument();
+  expect(screen.getByLabelText('File for Jolene')).toHaveValue('Jolene — Dolly Parton (a.mp3)');
   await userEvent.selectOptions(screen.getByLabelText('File for Hello'), 'c');
-  await userEvent.click(screen.getByRole('button', { name: /Link 2 songs/ }));
-  expect(onApply).toHaveBeenCalledWith({ s1: 'a', s2: 'c', s3: null });
+  await userEvent.type(screen.getByLabelText('File for Africa'), 'Hello — Adele (b.mp3)');
+  await userEvent.click(screen.getByRole('button', { name: /Link 3 songs/ }));
+  expect(onApply).toHaveBeenCalledWith({ s1: 'a', s2: 'c', s3: 'b' });
   void within;
 });
 

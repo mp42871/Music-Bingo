@@ -1,37 +1,20 @@
 import { db } from '../db/db';
 import { getAudioBlob, listAudio } from '../db/audio';
 import * as repo from '../db/repo';
-import type { FolderHandle } from '../core/types';
-import { allowFolder, folderAccess, linkFolder, readFolderFile, scanFolder, unlinkFolder, type FolderRecord } from './folder';
+import { fakeFolder, memoryFolderTable, mp3, type Tree } from '../test/fakeFolder';
+import { allowFolder, folderAccess, linkFolder, readFolderFile, scanFolder, unlinkFolder } from './folder';
 
 vi.mock('./ingest', () => ({
   readTags: vi.fn(async (f: File) => ({ title: `T:${f.name}`, artist: 'Tagged', durationMs: 180_000 })),
 }));
 
-type Tree = { [name: string]: File | Tree };
 const perm = { state: 'granted' as PermissionState };
-function dir(name: string, tree: Tree): FolderHandle {
-  return {
-    kind: 'directory', name,
-    async *values() { for (const [n, v] of Object.entries(tree)) yield v instanceof File ? file(n, v) : dir(n, v); },
-    async getDirectoryHandle(n: string) { const v = tree[n]; if (!v || v instanceof File) throw new DOMException('missing', 'NotFoundError'); return dir(n, v); },
-    async getFileHandle(n: string) { const v = tree[n]; if (!(v instanceof File)) throw new DOMException('missing', 'NotFoundError'); return file(n, v); },
-    async queryPermission() { return perm.state; },
-    async requestPermission() { perm.state = 'granted'; return perm.state; },
-  } as FolderHandle;
-}
-const file = (name: string, f: File) => ({ kind: 'file' as const, name, getFile: async () => f });
-const mp3 = (name: string, bytes = 'abc', modified = 1) => new File([bytes], name, { type: 'audio/mpeg', lastModified: modified });
+const dir = (name: string, tree: Tree) => fakeFolder(name, tree, perm);
 
-// Real folder handles can be stored in IndexedDB; these fakes have functions, so keep the record in memory.
-let record: FolderRecord | undefined;
 beforeEach(async () => {
   await Promise.all(db.tables.map((t) => t.clear()));
-  record = undefined;
   perm.state = 'granted';
-  vi.spyOn(db.folders, 'get').mockImplementation((async () => record) as never);
-  vi.spyOn(db.folders, 'put').mockImplementation((async (r: FolderRecord) => { record = r; return r.id; }) as never);
-  vi.spyOn(db.folders, 'delete').mockImplementation((async () => { record = undefined; }) as never);
+  memoryFolderTable();
 });
 afterEach(() => vi.restoreAllMocks());
 

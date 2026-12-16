@@ -37,7 +37,11 @@ test('links what matches, lets the host pick a file for the rest, and says what 
   expect(linked).toHaveBeenCalled();
   expect(await screen.findByText(/Volume levelled for 1 new song/)).toBeInTheDocument();
   expect(screen.getByText(/Use paper cards/)).toBeInTheDocument();
-  await userEvent.selectOptions(screen.getByLabelText(`File for ${b.title}`), 'other');
+  const search = screen.getByLabelText(`File for ${b.title}`);
+  await userEvent.type(search, 'Something');
+  expect(screen.getByText(/Pick a file from the list/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Link 0 songs' })).toBeDisabled();
+  await userEvent.type(search, ' else — Nobody (other.mp3)');
   await userEvent.click(screen.getByRole('button', { name: 'Link 1 song' }));
   expect(await screen.findByText(`2 of ${total} songs play from your music.`)).toBeInTheDocument();
   expect((await repo.getPool(set.poolId))!.songs.find((s) => s.id === b.id)!.fileId).toBe('other');
@@ -48,6 +52,7 @@ test('with no music yet it offers to link a folder, then matches songs from it',
   (window as unknown as { showDirectoryPicker: () => unknown }).showDirectoryPicker = async () => fakeFolder('Music', { [`${a.title}.mp3`]: mp3(`${a.title}.mp3`) });
   render(<OfflinePrepDialog set={set} onClose={() => {}} />);
   expect(await screen.findByText(`0 of ${set.songs!.length} songs play from your music.`)).toBeInTheDocument();
+  expect(screen.queryByText(/Songs to sort out/)).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Link a folder' }));
   expect(await screen.findByText(`1 of ${set.songs!.length} songs play from your music.`)).toBeInTheDocument();
   expect(within(screen.getByRole('dialog')).getByText(/Chrome may ask to read your music folder again/)).toBeInTheDocument();

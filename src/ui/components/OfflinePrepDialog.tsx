@@ -4,8 +4,7 @@ import { cacheArt, checkSet, levelVolumes, saveLinks, type SetCheck } from '../.
 import { allowFolder, folderAccess, folderSupported, getFolder, linkFolder, pickFolder, scanFolder } from '../../audio/folder';
 import { useOnline } from '../../app/online';
 import { songLabel } from '../../game/store';
-
-const fileLabel = (f: AudioFile) => `${f.title}${f.artist ? ` — ${f.artist}` : ''} (${f.path ?? f.name})`;
+import { FileOptions, FileSearch, fileLabel, useFileIndex } from './FileSearch';
 
 /**
  * "Get ready for offline", for one card set: link its songs to music files, level their volume,
@@ -50,8 +49,12 @@ export function OfflinePrepDialog({ set, onClose, onLinked }: { set: CardSet; on
   useEffect(() => { void run(); }, [set.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const byId = useMemo(() => new Map((check?.songs ?? []).map((s) => [s.id, s])), [check]);
-  const sortedFiles = useMemo(() => [...(check?.files ?? [])].sort((a, b) => a.title.localeCompare(b.title)), [check]);
-  const toPick = check ? [...check.ambiguous.map((a) => ({ id: a.songId, options: check.files.filter((f) => a.fileIds.includes(f.id)) })), ...check.unmatched.map((id) => ({ id, options: sortedFiles }))] : [];
+  const index = useFileIndex(useMemo(() => check?.files ?? [], [check]));
+  // Songs that could be one of a few files pick from those; the rest search every file (if there are any).
+  const toPick: { id: string; options?: AudioFile[] }[] = check ? [
+    ...check.ambiguous.map((a) => ({ id: a.songId, options: check.files.filter((f) => a.fileIds.includes(f.id)) })),
+    ...(check.files.length ? check.unmatched.map((id) => ({ id })) : []),
+  ] : [];
   const chosen = Object.values(choices).filter(Boolean).length;
   const usesFolder = !!check?.songs.some((s) => check.files.find((f) => f.id === s.fileId)?.path);
   const total = check?.songs.length ?? 0;
@@ -118,7 +121,8 @@ export function OfflinePrepDialog({ set, onClose, onLinked }: { set: CardSet; on
         {toPick.length > 0 && (
           <div className="rounded-xl border border-rail p-3">
             <h3 className="font-bold">Songs to sort out ({toPick.length})</h3>
-            <p className="mb-2 text-sm text-dim">Pick the file for each song, or leave it as “I’ll play it myself”.</p>
+            <p className="mb-2 text-sm text-dim">Pick the file for each song, or type to find it. Leave it as “I’ll play it myself” and you play that song yourself.</p>
+            <FileOptions index={index} />
             <ul className="grid max-h-80 gap-1.5 overflow-auto text-sm">
               {toPick.map(({ id, options }) => {
                 const s = byId.get(id);
@@ -126,11 +130,16 @@ export function OfflinePrepDialog({ set, onClose, onLinked }: { set: CardSet; on
                 return (
                   <li key={id} className="flex flex-wrap items-center gap-2">
                     <span className="min-w-[12rem] flex-1"><span className="font-semibold">{songLabel(s)}</span> <span className="text-dim">· {s.artist}</span></span>
-                    <select aria-label={`File for ${songLabel(s)}`} value={choices[id] ?? ''} className="max-w-full sm:max-w-sm"
-                      onChange={(e) => setChoices({ ...choices, [id]: e.target.value })}>
-                      <option value="">I’ll play it myself</option>
-                      {options.map((f) => <option key={f.id} value={f.id}>{fileLabel(f)}</option>)}
-                    </select>
+                    {options ? (
+                      <select aria-label={`File for ${songLabel(s)}`} value={choices[id] ?? ''} className="max-w-full sm:max-w-sm"
+                        onChange={(e) => setChoices({ ...choices, [id]: e.target.value })}>
+                        <option value="">I’ll play it myself</option>
+                        {options.map((f) => <option key={f.id} value={f.id}>{fileLabel(f)}</option>)}
+                      </select>
+                    ) : (
+                      <FileSearch index={index} label={`File for ${songLabel(s)}`} value={choices[id]} blank="I’ll play it myself — type to find a file"
+                        onChange={(f) => setChoices((c) => ({ ...c, [id]: f ?? '' }))} />
+                    )}
                   </li>
                 );
               })}

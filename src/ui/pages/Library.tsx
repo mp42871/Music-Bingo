@@ -80,8 +80,8 @@ export default function Library() {
     <main className="mx-auto max-w-7xl px-4 py-6">
       <PageHeader title="Music files">
         <label className="btn cursor-pointer">
-          Add folder
-          <input type="file" aria-label="Add music folder" className="sr-only" multiple
+          Copy a folder in
+          <input type="file" aria-label="Copy a music folder into this browser" className="sr-only" multiple
             {...({ webkitdirectory: '', directory: '' } as Record<string, string>)} onChange={(e) => { void add(e.target.files); e.target.value = ''; }} />
         </label>
         <label className="btn btn-a cursor-pointer">

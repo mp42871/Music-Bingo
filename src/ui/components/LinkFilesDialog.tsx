@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { matchFiles } from '../../core/offline';
 import type { AudioFile, Song } from '../../core/types';
+import { FileOptions, FileSearch, fileLabel, useFileIndex } from './FileSearch';
 
 export function LinkFilesDialog({ songs, files, onApply, onClose }: {
   songs: Song[]; files: AudioFile[]; onApply(links: Record<string, string | null>): void; onClose(): void;
@@ -13,13 +14,14 @@ export function LinkFilesDialog({ songs, files, onApply, onClose }: {
     return init;
   });
   const byId = new Map(songs.map((s) => [s.id, s]));
-  const label = (f: AudioFile) => `${f.title}${f.artist ? ` — ${f.artist}` : ''} (${f.name})`;
+  const index = useFileIndex(files);
   const linked = Object.values(links).filter(Boolean).length;
 
-  const groups: { title: string; ids: string[]; options: (id: string) => AudioFile[] }[] = [
-    { title: 'Matched', ids: m.matched.map((x) => x.songId), options: () => files },
+  // "Pick one" songs choose between a few files; the others search every file.
+  const groups: { title: string; ids: string[]; options?: (id: string) => AudioFile[] }[] = [
+    { title: 'Matched', ids: m.matched.map((x) => x.songId) },
     { title: 'Pick one', ids: m.ambiguous.map((x) => x.songId), options: (id) => files.filter((f) => m.ambiguous.find((a) => a.songId === id)!.fileIds.includes(f.id)) },
-    { title: 'No file', ids: m.unmatchedSongs, options: () => files },
+    { title: 'No file', ids: m.unmatchedSongs },
   ];
 
   return (
@@ -31,6 +33,7 @@ export function LinkFilesDialog({ songs, files, onApply, onClose }: {
         </div>
         <p className="mb-4 text-sm text-dim">Songs with a file play straight from this computer — no internet needed. Songs without one can still be played from the Spotify app.</p>
         {files.length === 0 && <p className="mb-4 text-peak">No music files yet. Add some under Music files first.</p>}
+        <FileOptions index={index} />
         <div className="grid gap-3">
           {groups.map((g) => (
             <details key={g.title} open={g.title !== 'Matched'} className="rounded-lg border border-rail p-3">
@@ -41,11 +44,16 @@ export function LinkFilesDialog({ songs, files, onApply, onClose }: {
                   return (
                     <li key={id} className="flex flex-wrap items-center gap-2">
                       <span className="min-w-[12rem] flex-1"><span className="font-semibold">{s.title}</span> <span className="text-dim">· {s.artist}</span></span>
-                      <select aria-label={`File for ${s.title}`} value={links[id] ?? ''} className="max-w-full sm:max-w-sm"
-                        onChange={(e) => setLinks({ ...links, [id]: e.target.value || null })}>
-                        <option value="">No file</option>
-                        {g.options(id).map((f) => <option key={f.id} value={f.id}>{label(f)}</option>)}
-                      </select>
+                      {g.options ? (
+                        <select aria-label={`File for ${s.title}`} value={links[id] ?? ''} className="max-w-full sm:max-w-sm"
+                          onChange={(e) => setLinks({ ...links, [id]: e.target.value || null })}>
+                          <option value="">No file</option>
+                          {g.options(id).map((f) => <option key={f.id} value={f.id}>{fileLabel(f)}</option>)}
+                        </select>
+                      ) : (
+                        <FileSearch index={index} label={`File for ${s.title}`} value={links[id]} blank="No file — type to find one"
+                          onChange={(f) => setLinks((l) => ({ ...l, [id]: f }))} />
+                      )}
                     </li>
                   );
                 })}
