@@ -123,6 +123,8 @@ interface GameStore {
   /** Game extras: draw one of this round's winners at random. */
   tieBreak(): Promise<number | null>;
   finish(): Promise<void>;
+  /** Host remote: the secret phones use to control this game (undefined switches remotes off). */
+  setRemoteKey(key: string | undefined): Promise<void>;
   markOrderSaved(): Promise<void>;
   persist(): Promise<void>;
   /** The first-bingo plan for the current round, worked out from the cards in play. */
@@ -422,6 +424,14 @@ export const useGame = create<GameStore>((set, get) => ({
     await backend?.close(code).catch(() => {});
   },
   dismissClaim(id) { set((st) => ({ live: { ...st.live, claims: st.live.claims.filter((c) => c.id !== id) } })); },
+  async setRemoteKey(key) {
+    const g = get().game;
+    if (!g) return;
+    const next = { ...g, remoteKey: key };
+    if (!key) delete next.remoteKey;
+    set({ game: next });
+    await saveSafe(next);
+  },
   async markOrderSaved() {
     const g = get().game;
     if (!g) return;
@@ -568,6 +578,14 @@ function cachedPhoneUrl(set: CardSet): string {
   const url = phoneUrl(setPhoneDef(set));
   phoneUrls.set(set, { theme, url });
   return url;
+}
+
+/** Hints given for the current song so far, and how many it has (leaving out what's already on screen). */
+export function hintProgress(game: Game, cs: ControllerState, cur: Song | undefined, hintLevel: number): { shown: number; max: number } {
+  if (!cur) return { shown: 0, max: 0 };
+  const show = game.settings.screenShows ?? 'none';
+  const max = songHints(cur).filter((h) => !((show === 'artist' || show === 'both') && /^Artist/.test(h)) && !((show === 'title' || show === 'both') && /^Title/.test(h))).length;
+  return { shown: songExtras(game, cs, cur, hintLevel).hints?.length ?? 0, max };
 }
 
 /** What the players' screen shows about the current song: the host's choice, and hints so far. */

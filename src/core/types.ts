@@ -95,6 +95,8 @@ export interface Game {
   firstBingoAt?: number;
   /** "Tonight's playlist": the songs played, saved to the host's Spotify at the end. */
   takeHomeUrl?: string;
+  /** Host remote: the secret in the remote link (phones that know it can control this game). */
+  remoteKey?: string;
 }
 export interface ResumePoint { songId: string; positionMs: number; clipElapsedMs: number; clipStartMs: number }
 export interface AudioFile {

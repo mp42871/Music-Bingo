@@ -8,9 +8,8 @@ import { phoneUrl } from '../../core/phone';
 import { setPhoneDef } from '../../game/phoneLink';
 import { liveWinners } from '../../core/check';
 import { patternName } from '../../core/patterns';
-import { currentRound, hybridPort, inPlayCards, roundMasks, songExtras, useGame } from '../../game/store';
+import { currentRound, hintProgress, hybridPort, inPlayCards, roundMasks, songExtras, useGame } from '../../game/store';
 import { GamePlan } from '../console/GamePlan';
-import { songHints } from '../../core/hints';
 import { ClipSettingsPanel } from '../components/ClipSettingsPanel';
 import { Deck } from '../console/Deck';
 import { DevicePicker } from '../console/DevicePicker';
@@ -131,10 +130,8 @@ export default function Console() {
   const recorded = round?.winners.map((w) => w.cardNumber) ?? [];
   // Play-it-yourself: the song on deck is only counted once you press Played — still show it as this song's number.
   const waitingToCount = !!cs.currentId && cs.phase === 'manual' && !game.calls.some((c) => c.songId === cs.currentId);
-  const show = game.settings.screenShows ?? 'none';
-  const hintsMax = cur ? songHints(cur).filter((h) => !(show !== 'none' && show !== 'title' && /^Artist/.test(h)) && !((show === 'title' || show === 'both') && /^Title/.test(h))).length : 0;
+  const { shown: hintsShown, max: hintsMax } = hintProgress(game, cs, cur, g.hintLevel);
   const currentHints = songExtras(game, cs, cur, g.hintLevel).hints ?? [];
-  const hintsShown = currentHints.length;
   // Games made only of YouTube songs or songs you play yourself don't need a Spotify device.
   const usesSpotify = game.pool.songs.some((s) => !s.excluded && s.uri.startsWith('spotify:'));
 
