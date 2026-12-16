@@ -104,4 +104,20 @@ export interface AudioFile {
   durationMs: number; size: number; type: string; addedAt: number;
   /** Levelling gain measured from the audio (dB). */
   gainDb?: number;
+  /** A file in the linked music folder (path inside it, "/"-separated): its audio is read from there, never stored. */
+  path?: string;
+  /** The folder file's last-modified time when it was last read. */
+  modified?: number;
 }
+
+/** The parts of a folder handle (File System Access API) the app uses. */
+export interface FolderHandle {
+  kind: 'directory';
+  name: string;
+  values(): AsyncIterable<FolderHandle | FolderFileHandle>;
+  getDirectoryHandle(name: string): Promise<FolderHandle>;
+  getFileHandle(name: string): Promise<FolderFileHandle>;
+  queryPermission?(d: { mode: 'read' }): Promise<PermissionState>;
+  requestPermission?(d: { mode: 'read' }): Promise<PermissionState>;
+}
+export interface FolderFileHandle { kind: 'file'; name: string; getFile(): Promise<File> }

@@ -28,6 +28,15 @@ export async function deleteCardSet(id: string): Promise<void> {
   await db.cardSets.delete(id);
 }
 
+/** Music files that are gone: songs in playlists stop pointing at them. */
+export async function clearFileLinks(ids: Set<string>): Promise<void> {
+  if (!ids.size) return;
+  for (const p of await db.pools.toArray()) {
+    if (!p.songs.some((s) => s.fileId && ids.has(s.fileId))) continue;
+    await db.pools.put({ ...p, songs: p.songs.map((s) => { if (!s.fileId || !ids.has(s.fileId)) return s; const { fileId: _x, ...rest } = s; void _x; return rest; }), updatedAt: Date.now() });
+  }
+}
+
 export const saveGame = (g: Game) => db.games.put(g);
 export const getGame = (id: string) => db.games.get(id);
 export const listGames = () => db.games.orderBy('createdAt').reverse().toArray();

@@ -1,8 +1,10 @@
 import Dexie, { type Table } from 'dexie';
-import type { AudioFile, CardSet, Game, Pool } from '../core/types';
+import type { AudioFile, CardSet, FolderHandle, Game, Pool } from '../core/types';
 
 export interface KV { key: string; value: unknown }
 export interface AudioData { id: string; data: ArrayBuffer; type: string }
+/** The linked music folder (only on this computer: never backed up). */
+export interface FolderRow { id: 'music'; handle: FolderHandle; name: string; linkedAt: number }
 
 class MusicBingoDB extends Dexie {
   pools!: Table<Pool, string>;
@@ -11,6 +13,7 @@ class MusicBingoDB extends Dexie {
   kv!: Table<KV, string>;
   audio!: Table<AudioFile, string>;
   audioData!: Table<AudioData, string>;
+  folders!: Table<FolderRow, string>;
   constructor() {
     super('musicBingo');
     this.version(1).stores({
@@ -20,6 +23,7 @@ class MusicBingoDB extends Dexie {
       kv: 'key',
     });
     this.version(2).stores({ audio: 'id, addedAt', audioData: 'id' });
+    this.version(3).stores({ folders: 'id' });
   }
 }
 

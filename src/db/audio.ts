@@ -1,5 +1,6 @@
 import type { AudioFile } from '../core/types';
 import { db } from './db';
+import { readFolderFile } from '../audio/folder';
 
 /** File details and audio bytes live in separate tables so listing never loads audio. */
 export async function saveAudio(meta: AudioFile, blob: Blob): Promise<void> {
@@ -14,7 +15,10 @@ export const listAudio = (): Promise<AudioFile[]> => db.audio.orderBy('addedAt')
 
 export async function getAudioBlob(id: string): Promise<Blob | undefined> {
   const row = await db.audioData.get(id);
-  return row ? new Blob([row.data], { type: row.type }) : undefined;
+  if (row) return new Blob([row.data], { type: row.type });
+  // A file in the linked music folder: read it from there (only while this tab is allowed to).
+  const meta = await db.audio.get(id);
+  return meta?.path ? readFolderFile(meta.path) : undefined;
 }
 
 export async function deleteAudio(id: string): Promise<void> {
