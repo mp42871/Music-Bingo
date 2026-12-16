@@ -112,6 +112,15 @@ export function DriveSection() {
                         await importBackup(await driveService().download(b.id), 'replace');
                         await finishRestore(`Restored “${b.name}” — everything, including all settings, now comes from the backup.`);
                       })}>Replace</button>
+                    <button type="button" className="btn px-2 py-1 text-xs text-dim" aria-label={`Delete ${b.name}`} disabled={!!busy}
+                      onClick={() => {
+                        if (!confirm(`Delete “${b.name}” from your Google Drive? It goes to your Drive trash, where you can get it back for 30 days.`)) return;
+                        void run('Deleting…', async () => {
+                          await driveService().trash(b.id);
+                          setBackups((bs) => bs?.filter((x) => x.id !== b.id) ?? null);
+                          setMsg(`Moved “${b.name}” to your Google Drive trash.`);
+                        });
+                      }}>Delete</button>
                   </li>
                 ))}
               </ul>

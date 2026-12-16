@@ -5,7 +5,7 @@ import { db } from '../../db/db';
 import * as repo from '../../db/repo';
 
 const fake = {
-  upload: vi.fn(async () => 'id'), prune: vi.fn(async () => {}),
+  upload: vi.fn(async () => 'id'), prune: vi.fn(async () => {}), trash: vi.fn(async (_id: string) => {}),
   list: vi.fn(async () => [{ id: 'b2', name: 'Music Bingo backup 2026-11-26 21-05.json', createdTime: '2026-11-26T21:05:00Z', size: 2048 }]),
   download: vi.fn(async () => '{"format":"music-bingo-backup","pools":[],"cardSets":[],"games":[],"kv":[]}'),
 };
@@ -84,4 +84,37 @@ test('disconnecting Google asks first', async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Disconnect Google' }));
   expect(ask).toHaveBeenCalled();
   expect(screen.getByRole('button', { name: 'Disconnect Google' })).toBeInTheDocument();
+});
+
+const NAME = 'Music Bingo backup 2026-11-26 21-05.json';
+
+test('deleting a backup asks, moves it to the Drive trash and takes it off the list', async () => {
+  const ask = vi.fn(() => true);
+  window.confirm = ask;
+  render(<DriveSection />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Restore from Drive' }));
+  await userEvent.click(await screen.findByRole('button', { name: `Delete ${NAME}` }));
+  expect(ask).toHaveBeenCalledWith(`Delete “${NAME}” from your Google Drive? It goes to your Drive trash, where you can get it back for 30 days.`);
+  await waitFor(() => expect(fake.trash).toHaveBeenCalledWith('b2'));
+  expect(await screen.findByText(`Moved “${NAME}” to your Google Drive trash.`)).toBeInTheDocument();
+  expect(screen.getByText('No backups in your Drive yet.')).toBeInTheDocument();
+});
+
+test('Cancel keeps the backup', async () => {
+  window.confirm = () => false;
+  render(<DriveSection />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Restore from Drive' }));
+  await userEvent.click(await screen.findByRole('button', { name: `Delete ${NAME}` }));
+  expect(fake.trash).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: `Merge ${NAME}` })).toBeInTheDocument();
+});
+
+test('a refused delete shows the error and keeps the backup', async () => {
+  window.confirm = () => true;
+  fake.trash.mockRejectedValueOnce(new Error('Google Drive: Insufficient permissions'));
+  render(<DriveSection />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Restore from Drive' }));
+  await userEvent.click(await screen.findByRole('button', { name: `Delete ${NAME}` }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Google Drive: Insufficient permissions');
+  expect(screen.getByRole('button', { name: `Merge ${NAME}` })).toBeInTheDocument();
 });

@@ -59,6 +59,13 @@ export class DriveBackups {
     return (await this.req(`${API}/${encodeURIComponent(id)}?alt=media`)).text();
   }
 
+  /** Move a backup to the Drive trash (the host can get it back there for 30 days). */
+  async trash(id: string): Promise<void> {
+    await this.req(`${API}/${encodeURIComponent(id)}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }),
+    });
+  }
+
   async prune(keep = 20): Promise<void> {
     const old = (await this.list()).slice(keep);
     for (const f of old) await this.req(`${API}/${encodeURIComponent(f.id)}`, { method: 'DELETE' });

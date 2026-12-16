@@ -57,3 +57,15 @@ test('errors are readable', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ error: { message: 'Insufficient Permission' } }, 403)));
   await expect(new DriveBackups(async () => 'tok').list()).rejects.toThrow(/Google Drive: Insufficient Permission/);
 });
+
+test('trash moves a backup to the Drive trash', async () => {
+  const f = vi.fn().mockResolvedValue(json({ id: 'b1', trashed: true }));
+  vi.stubGlobal('fetch', f);
+  await new DriveBackups(async () => 'tok').trash('b1');
+  expect(f).toHaveBeenCalledTimes(1);
+  const [url, init] = f.mock.calls[0];
+  expect(url).toBe('https://www.googleapis.com/drive/v3/files/b1');
+  expect(init.method).toBe('PATCH');
+  expect(JSON.parse(init.body)).toEqual({ trashed: true });
+  expect(init.headers).toMatchObject({ Authorization: 'Bearer tok', 'Content-Type': 'application/json' });
+});

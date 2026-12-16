@@ -407,7 +407,7 @@ From a game you can **Resume** it (if unfinished), **Reprint cards**, print the 
 Everything lives in this browser, so back up now and then — especially before clearing browser data or changing computers.
 
 - **Backup file** — Settings → **Download backup**, and restore it on any computer with **Restore from backup file** (replace everything, or merge with what’s there).
-- **Google Drive backup** — sign in with Google in Settings to save backups to a “Music Bingo Backups” folder in your Drive, and tick **Back up automatically when a game ends**. **Restore from Drive** brings one back.
+- **Google Drive backup** — sign in with Google in Settings to save backups to a “Music Bingo Backups” folder in your Drive, and tick **Back up automatically when a game ends**. **Restore from Drive** brings one back. To remove a backup you don’t need, press **Delete** next to it there — it goes to your Drive trash, where you can get it back for 30 days.
 
 A backup holds everything: playlists, card sets, games (finished and in progress) and every setting — the app theme, Spotify Client ID, YouTube key, game extras, clean songs, game defaults, card styles, live play and Drive settings, and your tutorial progress. **Back up now** tells you what went in.
 
