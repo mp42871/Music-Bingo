@@ -1,9 +1,9 @@
 import type { ControllerState } from '../../game/controller';
 
-const Icon = ({ d, label }: { d: string; label: string }) => (
+export const Icon = ({ d, label }: { d: string; label: string }) => (
   <svg viewBox="0 0 24 24" className="size-6" aria-hidden><title>{label}</title><path d={d} fill="currentColor" /></svg>
 );
-const P = {
+export const P = {
   play: 'M8 5v14l11-7z', pause: 'M6 5h4v14H6zm8 0h4v14h-4z', next: 'M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z',
   prev: 'M6 6h2v12H6zm3.5 6l8.5 6V6z', replay: 'M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z',
   back: 'M11 18V6l-8.5 6 8.5 6zm.5-6l8.5 6V6l-8.5 6z', fwd: 'M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z',

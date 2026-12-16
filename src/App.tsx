@@ -25,8 +25,9 @@ import Library from './ui/pages/Library';
 import SetEditor from './ui/pages/SetEditor';
 import Help from './ui/pages/Help';
 import Tutorial from './ui/pages/Tutorial';
+import Remote from './ui/pages/Remote';
 
-const BARE = ['/audience', '/phone', '/print', '/join'];
+const BARE = ['/audience', '/phone', '/print', '/join', '/remote'];
 
 function Shell() {
   const loc = useLocation();
@@ -52,6 +53,7 @@ function Shell() {
         <Route path="/phone" element={<Phone />} />
         <Route path="/join" element={<Join />} />
         <Route path="/join/:code" element={<Join />} />
+        <Route path="/remote/:secret" element={<Remote />} />
       </Routes>
     </>
   );

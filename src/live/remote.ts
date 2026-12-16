@@ -30,6 +30,8 @@ export interface RemoteState {
   leftMs: number | null;
   /** Whether that time is counting down right now. */
   ticking: boolean;
+  /** The time left is the break before the next song (not the clip). */
+  inBreak: boolean;
   volume: number;
   muted: boolean;
   ducked: boolean;

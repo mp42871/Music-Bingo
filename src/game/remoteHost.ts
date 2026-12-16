@@ -36,6 +36,7 @@ export function remoteState(): RemoteState | null {
     song: cur && cs.phase !== 'idle' ? { title: songLabel(cur), artist: cur.artist } : null,
     hidden: !!game.settings.hideTitles && !revealed && cs.phase !== 'done',
     leftMs,
+    inBreak: inGap,
     ticking: cs.phase === 'playing' || cs.phase === 'manual' || (cs.phase === 'gap' && game.settings.autoAdvance),
     volume: cs.volume, muted: cs.muted, ducked: cs.ducked,
     hints: cs.phase === 'done' ? { shown: 0, max: 0 } : hintProgress(game, cs, cur, hintLevel),
