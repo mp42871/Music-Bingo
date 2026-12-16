@@ -1,5 +1,9 @@
 import type { PhoneDef } from '../core/phone';
 import { LIVE_REFUSALS, randomCode, type LiveBackend, type LiveClaim, type LiveExtra } from './types';
+import type { RemoteMsg } from './remote';
+
+/** Host-remote rooms, shared by every fake backend (like one real live-play project). */
+const rooms = new Map<string, Set<(m: RemoteMsg) => void>>();
 
 /** In-memory live backend shared by host and players (tests, and a single-browser demo). */
 export function createFakeBackend(): LiveBackend & { claims: LiveClaim[]; players: { code: string; cardNumber: number; name: string; device: string }[] } {
@@ -49,6 +53,18 @@ export function createFakeBackend(): LiveBackend & { claims: LiveClaim[]; player
       const c = { id: String(++id), code, cardNumber, name, at: Date.now() };
       claims.push(c);
       for (const w of watchers) if (w.code === code) w.on.claim(c);
+    },
+    remote(secret, onMsg, onStatus) {
+      const room = rooms.get(secret) ?? new Set();
+      rooms.set(secret, room);
+      // Each link gets its own handler, so a message never comes back to the device that sent it.
+      const mine = (m: RemoteMsg) => onMsg(structuredClone(m));
+      room.add(mine);
+      onStatus?.(true);
+      return {
+        send(m) { for (const h of [...room]) if (h !== mine) h(m); },
+        close() { room.delete(mine); if (!room.size) rooms.delete(secret); },
+      };
     },
   };
 }

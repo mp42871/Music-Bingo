@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { PhoneDef } from '../core/phone';
 import { LIVE_REFUSALS, randomCode, type LiveBackend, type LiveExtra } from './types';
+import type { RemoteMsg } from './remote';
 
 const friendly = (e: { message?: string } | null, fallback: string) =>
   new Error(
@@ -104,6 +105,32 @@ export function createSupabaseBackend(url: string, key: string): LiveBackend {
       const { data, error } = await sb.rpc('claim_card', { p_code: code, p_card: cardNumber, p_name: name || '', p_device: device });
       if (error) throw friendly(error, 'Couldn’t send your BINGO — check your connection and try again.');
       if (data !== 'ok') throw new Error(LIVE_REFUSALS[data as string]?.(cardNumber) ?? 'Couldn’t send your BINGO — try again.');
+    },
+    remote(secret, onMsg, onStatus) {
+      // A broadcast channel nobody can find without the secret. Nothing is stored in the database.
+      let ready = false, closed = false;
+      const pending: RemoteMsg[] = [];
+      const ch = sb.channel(`remote-${secret}`, { config: { broadcast: { self: false } } });
+      const push = (m: RemoteMsg) => void ch.send({ type: 'broadcast', event: 'm', payload: m });
+      ch.on('broadcast', { event: 'm' }, ({ payload }) => { if (!closed) onMsg(payload as RemoteMsg); })
+        .subscribe((status) => {
+          if (closed) return;
+          if (status === 'SUBSCRIBED') { ready = true; onStatus?.(true); for (const m of pending.splice(0)) push(m); }
+          else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') { ready = false; onStatus?.(false); }
+        });
+      return {
+        send(m) {
+          if (closed) return;
+          if (ready) push(m);
+          else { pending.push(m); if (pending.length > 10) pending.shift(); }
+        },
+        close() {
+          if (closed) return;
+          closed = true;
+          // Give a last message (e.g. “ended”) a moment to go out before leaving.
+          setTimeout(() => void sb.removeChannel(ch), 1000);
+        },
+      };
     },
   };
 }

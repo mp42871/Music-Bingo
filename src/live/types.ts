@@ -1,4 +1,5 @@
 import type { PhoneDef } from '../core/phone';
+import type { RemoteLink, RemoteMsg } from './remote';
 
 export interface LiveGame { code: string; title: string; def: PhoneDef; status: 'open' | 'closed'; extra?: LiveExtra }
 
@@ -36,6 +37,8 @@ export interface LiveBackend {
   leave(code: string, cardNumber: number, device: string): Promise<void>;
   /** Only the phone holding the card can claim with it. */
   claim(code: string, cardNumber: number, name: string, device: string): Promise<void>;
+  /** Host remote: a relay between the DJ screen and the phones that know `secret` (never echoes to the sender). */
+  remote(secret: string, onMsg: (m: RemoteMsg) => void, onStatus?: (ok: boolean) => void): RemoteLink;
 }
 
 const pad = (n: number) => `#${String(n).padStart(4, '0')}`;
