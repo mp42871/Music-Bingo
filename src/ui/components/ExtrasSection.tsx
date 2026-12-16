@@ -10,6 +10,7 @@ const ITEMS: { key: keyof Extras; title: string; text: string; group: string }[]
   { group: 'Players’ screen', key: 'tieBreaker', title: 'Tie-breaker draw', text: 'When a round has several winners, a “Tie-breaker” button draws one at random on the players’ screen.' },
   { group: 'Phones (live play)', key: 'phoneInfo', title: 'Info on phones', text: 'Phones show the hints, the artist/title you chose to show, and recently played songs — for players who can’t see the screen.' },
   { group: 'Phones (live play)', key: 'easyMode', title: 'Easy mode', text: 'Phones highlight squares for songs already played. Players still tap to daub — good for kids and casual players.' },
+  { group: 'Phones (live play)', key: 'fastestEar', title: 'Fastest Ear', text: 'Phones time how fast players daub each song. Between songs the players’ screen shows who spotted it first (“⚡ Jordan spotted it in 1.6s!”) and each phone shows its own time. Only while nothing gives the song away: not after a hint, and not while the players’ screen shows the title or artist.' },
   { group: 'At the end', key: 'takeHome', title: 'Tonight’s playlist', text: 'When you end a game, the songs played are saved as a playlist in your Spotify, and a QR on the players’ screen (and a link on phones) lets guests save it. Only Spotify songs are included.' },
 ];
 

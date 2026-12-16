@@ -712,3 +712,30 @@ describe('offline', () => {
     expect(await within(dlg).findByText(/^\d+ of \d+ songs play from your music\.$/)).toBeInTheDocument();
   });
 });
+
+describe('Fastest Ear', () => {
+  afterEach(async () => {
+    const { useEar } = await import('../../game/earState');
+    const { useExtras, NO_EXTRAS } = await import('../../app/extrasStore');
+    useEar.setState({ open: null, last: null, error: null });
+    useExtras.setState({ extras: NO_EXTRAS });
+  });
+
+  test('the DJ screen shows the latest result, and a problem once', async () => {
+    const { useEar } = await import('../../game/earState');
+    await setup();
+    act(() => useEar.setState({ last: { songId: 's0', at: Date.now(), results: [{ card: 5001, name: 'Jordan', device: 'a', ms: 1600 }, { card: 7, name: 'Sam', device: 'b', ms: 2000 }] } }));
+    expect(await screen.findByText('⚡ Fastest Ear: Jordan 1.6s · 2 spotted it')).toBeInTheDocument();
+    act(() => useEar.setState({ error: 'Live play needs the newest setup script — copy it from Settings → Live play and run it again in Supabase → SQL Editor.' }));
+    expect(await screen.findByText(/Fastest Ear: Live play needs the newest setup script/)).toBeInTheDocument();
+  });
+
+  test('with the song on the players’ screen, the DJ screen says Fastest Ear is waiting', async () => {
+    const { useExtras, NO_EXTRAS } = await import('../../app/extrasStore');
+    useExtras.setState({ extras: { ...NO_EXTRAS, fastestEar: true } });
+    await setup();
+    expect(screen.queryByText('Fastest Ear waits while the players’ screen shows the song.')).not.toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Players’ screen shows'), 'title');
+    expect(await screen.findByText('Fastest Ear waits while the players’ screen shows the song.')).toBeInTheDocument();
+  });
+});

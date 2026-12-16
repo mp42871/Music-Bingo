@@ -147,6 +147,7 @@ export default function Join() {
         join: (n, name) => backend!.join(code, n, name, deviceId()),
         leave: (n) => backend!.leave(code, n, deviceId()),
         claim: (n, name) => backend!.claim(code, n, name, deviceId()),
+        daub: (n, cell, what, on) => void backend!.daub(code, n, cell, what, on, deviceId()).catch(() => {}),
       }} />
     </main>
   );

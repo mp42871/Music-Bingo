@@ -31,6 +31,9 @@ import { OfflinePrepDialog } from '../components/OfflinePrepDialog';
 import { FolderAccessBar } from '../components/FolderAccessBar';
 import { RemoteDialog, useRemoteConnected } from '../console/RemoteDialog';
 import { listenRemote } from '../../game/remoteHost';
+import { listenEar } from '../../game/fastestEar';
+import { useEar } from '../../game/earState';
+import { djLine } from '../../core/ear';
 
 export default function Console() {
   const extras = useExtras((x) => x.extras);
@@ -48,6 +51,7 @@ export default function Console() {
   const [showJoin, setShowJoin] = useState(false);
   const [showRemote, setShowRemote] = useState(false);
   const remoteConnected = useRemoteConnected();
+  const ear = useEar();
   const [fileIds, setFileIds] = useState<Set<string>>(new Set());
   const [folderIds, setFolderIds] = useState<Set<string>>(new Set());
   const [prep, setPrep] = useState(false);
@@ -122,6 +126,11 @@ export default function Console() {
     void listenRemote(remoteKey).then((s) => { if (dead) s(); else stop = s; });
     return () => { dead = true; stop?.(); };
   }, [remoteKey, finished]);
+
+  // Fastest Ear: races run while phones can join (it checks the Game extras switch itself).
+  const liveCode = g.live.code;
+  useEffect(() => (liveCode ? listenEar() : undefined), [liveCode]);
+  useEffect(() => () => useEar.setState({ open: null, last: null, error: null }), []);
 
   const { game, cs, ctrl, songs, cardSet } = g;
   const size = cardSet?.layout.size ?? 5;
@@ -284,6 +293,9 @@ export default function Console() {
               </select>
             </label>
             {currentHints.length > 0 && <p className="w-full text-dim">On screen: {currentHints.join(' · ')}</p>}
+            {extras.fastestEar && (game.settings.screenShows ?? 'none') !== 'none' && <p className="w-full text-dim">Fastest Ear waits while the players’ screen shows the song.</p>}
+            {ear.last && <p className="w-full font-semibold text-deck-a">{djLine(ear.last.results)}</p>}
+            {ear.error && <p role="alert" className="w-full text-peak">Fastest Ear: {ear.error}</p>}
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-dim">
             <span>Space play/pause</span><span>→ next</span><span>← previous</span><span>R replay</span><span>M mute</span><span>T talk over</span><span>↑↓ volume</span>

@@ -70,3 +70,28 @@ test('players’ screen extras: celebration, tie-breaker, prize, recently played
   expect(await screen.findByTestId('audience-take-home')).toHaveTextContent('Take the music home');
   ch.close();
 });
+
+test('the Fastest Ear banner shows the quickest player for 6 seconds', async () => {
+  render(<Audience />);
+  const ch = new BroadcastChannel('music-bingo-audience');
+  await act(async () => { ch.postMessage(msg({ ear: { name: 'Jordan', ms: 1600, at: Date.now() } })); await new Promise((r) => setTimeout(r, 30)); });
+  expect(await screen.findByTestId('audience-ear')).toHaveTextContent('⚡ Jordan spotted it in 1.6s!');
+  // An old result (a reload, or the next message long after) doesn't show again.
+  await act(async () => { ch.postMessage(msg({ ear: { name: 'Sam', ms: 2000, at: Date.now() - 6500 } })); await new Promise((r) => setTimeout(r, 30)); });
+  expect(screen.queryByTestId('audience-ear')).not.toBeInTheDocument();
+  ch.close();
+});
+
+test('the Fastest Ear banner goes after 6 seconds', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+  try {
+    render(<Audience />);
+    const ch = new BroadcastChannel('music-bingo-audience');
+    await act(async () => { ch.postMessage(msg({ ear: { name: 'Jordan', ms: 1600, at: Date.now() } })); await vi.advanceTimersByTimeAsync(50); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+    expect(screen.getByTestId('audience-ear')).toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(6000); });
+    expect(screen.queryByTestId('audience-ear')).not.toBeInTheDocument();
+    ch.close();
+  } finally { vi.useRealTimers(); }
+});

@@ -253,3 +253,54 @@ test('phones show the host’s extras: info, easy-mode glow, and tonight’s pla
   await fake.close(code);
   expect(await screen.findByRole('link', { name: '🎵 Save tonight’s songs on Spotify' })).toHaveAttribute('href', 'https://open.spotify.com/playlist/abc');
 });
+
+describe('Fastest Ear', () => {
+  beforeEach(async () => { (await import('./Join')).setJoinPollMs(30); });
+  const cardNumber = async () => Number((await screen.findByTestId('card-number')).textContent!.replace(/\D/g, ''));
+
+  test('with Fastest Ear on, each daub and un-daub goes to the host; off, nothing does', async () => {
+    const daub = vi.spyOn(fake, 'daub');
+    open(`/join/${code}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Give me a random card' }));
+    const n = await cardNumber();
+    await userEvent.click((await screen.findAllByRole('gridcell'))[0]);
+    expect(daub).not.toHaveBeenCalled();
+    await fake.setExtra(code, { ear: {} });
+    await waitFor(async () => {
+      await userEvent.click(screen.getAllByRole('gridcell')[1]);
+      expect(daub).toHaveBeenCalled();
+    });
+    daub.mockClear();
+    await userEvent.click(screen.getAllByRole('gridcell')[3]);
+    await userEvent.click(screen.getAllByRole('gridcell')[3]);
+    expect(daub.mock.calls.map((c) => [c[0], c[1], c[2], c[4]])).toEqual([[code, n, 3, true], [code, n, 3, false]]);
+    expect(daub.mock.calls[0][3]).toEqual(expect.objectContaining({ song: expect.any(Number) }));
+    expect(daub.mock.calls[0][5]).toBe(localStorage.getItem('mb.device'));
+  });
+
+  test('the phone shows its own result', async () => {
+    open(`/join/${code}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Give me a random card' }));
+    const n = await cardNumber();
+    await fake.setExtra(code, { ear: { last: { at: Date.now(), cards: { [String(n)]: [2400, 3], 1: [1600, 1] } } } });
+    expect(await screen.findByText('⚡ You spotted it in 2.4s — 3rd fastest')).toBeInTheDocument();
+    await fake.setExtra(code, { ear: { last: { at: Date.now(), cards: { [String(n)]: [1600, 1] } } } });
+    expect(await screen.findByText('⚡ Fastest! You spotted it in 1.6s')).toBeInTheDocument();
+    await fake.setExtra(code, { ear: { last: { at: Date.now(), cards: { 1: [1600, 1] } } } });
+    await waitFor(() => expect(screen.queryByText(/You spotted it/)).not.toBeInTheDocument());
+  });
+
+  test('a failing daub doesn’t bother the player', async () => {
+    fake.daub = vi.fn(async () => { throw new Error('Live play needs the newest setup script'); });
+    await fake.setExtra(code, { ear: {} });
+    open(`/join/${code}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Give me a random card' }));
+    await cardNumber();
+    await waitFor(() => expect(screen.getByTestId('card-number')).toBeInTheDocument());
+    await new Promise((r) => setTimeout(r, 80));
+    await userEvent.click(screen.getAllByRole('gridcell')[0]);
+    expect(screen.getAllByRole('gridcell')[0]).toHaveAttribute('data-marked', 'true');
+    expect(fake.daub).toHaveBeenCalled();
+    expect(screen.queryByText(/setup script/)).not.toBeInTheDocument();
+  });
+});

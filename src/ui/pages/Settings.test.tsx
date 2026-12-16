@@ -109,7 +109,7 @@ test('Clean songs only can be turned on in Settings', async () => {
 
 test('every game extra starts off and can be switched on', async () => {
   render(<MemoryRouter><Settings /></MemoryRouter>);
-  for (const name of ['Celebrate winners', 'Winner fanfare', 'Prizes per round', 'Recently played', 'Tie-breaker draw', 'Info on phones', 'Easy mode', 'Tonight’s playlist']) {
+  for (const name of ['Celebrate winners', 'Winner fanfare', 'Prizes per round', 'Recently played', 'Tie-breaker draw', 'Info on phones', 'Easy mode', 'Fastest Ear', 'Tonight’s playlist']) {
     expect(await screen.findByRole('switch', { name })).toHaveAttribute('aria-checked', 'false');
   }
   await userEvent.click(screen.getByRole('switch', { name: 'Celebrate winners' }));

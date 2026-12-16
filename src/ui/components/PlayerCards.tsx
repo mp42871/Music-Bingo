@@ -3,6 +3,7 @@ import { phoneCard, phoneDefToPool, typedNumberProblem, type PhoneDef } from '..
 import { DEFAULT_STYLE } from '../../core/style';
 import { pickFreeNumber, type LiveExtra } from '../../live/types';
 import { CardGrid, cardNo } from './CardGrid';
+import { phoneLine } from '../../core/ear';
 
 interface MyCard { number: number; marks: number[]; history: number[] }
 interface Saved { name: string; cards: MyCard[]; active: number }
@@ -20,7 +21,11 @@ export function PlayerCards({ def, storageKey, live, extra }: {
   def: PhoneDef; storageKey: string;
   /** Game extras from the host: hints, song info, recently played, easy mode. */
   extra?: LiveExtra;
-  live?: { taken(): Promise<number[]>; join(n: number, name: string): Promise<void>; leave(n: number): Promise<void>; claim(n: number, name: string): Promise<void> };
+  live?: {
+    taken(): Promise<number[]>; join(n: number, name: string): Promise<void>; leave(n: number): Promise<void>; claim(n: number, name: string): Promise<void>;
+    /** Fastest Ear: tell the host about a daub or un-daub (fire and forget). */
+    daub?(n: number, cell: number, what: { song?: number; artist?: string }, on: boolean): void;
+  };
 }) {
   const [saved, setSaved] = useState<Saved>(() => load(storageKey));
   const [adding, setAdding] = useState(false);
@@ -59,10 +64,17 @@ export function PlayerCards({ def, storageKey, live, extra }: {
   const calledIds = useMemo(() => new Set((extra?.called ?? []).map((i) => `p${i}`)), [extra?.called]);
   const played = card && extra?.called ? card.cells.map((c) => c.kind === 'song' && calledIds.has(c.songId)) : undefined;
   const setMine = (c: MyCard) => update({ ...saved, cards: saved.cards.map((x) => (x.number === mine.number ? c : x)) });
+  /** Fastest Ear (when the host has it on): the host times daubs, and later sees un-daubs for Bingo Wrapped. */
+  const report = (i: number, on: boolean) => {
+    const c = card?.cells[i];
+    if (!extra?.ear || !live?.daub || !c || c.kind === 'free') return;
+    live.daub(mine.number, i, c.kind === 'song' ? { song: Number(c.songId.slice(1)) } : { artist: c.artist }, on);
+  };
   const toggle = (i: number) => {
     if (!card || card.cells[i].kind === 'free') return;
     const on = mine.marks.includes(i);
     setMine({ ...mine, marks: on ? mine.marks.filter((x) => x !== i) : [...mine.marks, i], history: [...mine.history, i] });
+    report(i, !on);
     navigator.vibrate?.(12);
   };
   const undo = () => {
@@ -70,7 +82,15 @@ export function PlayerCards({ def, storageKey, live, extra }: {
     if (last === undefined) return;
     const on = mine.marks.includes(last);
     setMine({ number: mine.number, marks: on ? mine.marks.filter((x) => x !== last) : [...mine.marks, last], history: mine.history.slice(0, -1) });
+    report(last, !on);
   };
+  // Fastest Ear: this phone's best result in the last song's race.
+  const myEar = (() => {
+    const cards = extra?.ear?.last?.cards;
+    if (!cards) return null;
+    const mineAll = saved.cards.map((c) => cards[String(c.number)]).filter((x): x is [number, number] => !!x);
+    return mineAll.sort((a, b) => a[1] - b[1])[0] ?? null;
+  })();
   const clear = () => {
     if (!card || !confirm(`Clear all daubs on card ${cardNo(mine.number)}?`)) return;
     setMine({ ...mine, marks: card.cells.map((c, i) => (c.kind === 'free' ? i : -1)).filter((i) => i >= 0), history: [] });
@@ -141,6 +161,7 @@ export function PlayerCards({ def, storageKey, live, extra }: {
                   {extra.recent?.length ? <div className="text-dim">Recently: {extra.recent.slice(0, 3).join(' · ')}</div> : null}
                 </div>
               ) : null}
+              {myEar && <p data-testid="phone-ear" role="status" className="panel px-3 py-2 text-center font-bold text-deck-a">{phoneLine(myEar[1], myEar[0])}</p>}
               {played && <p className="px-1 text-xs text-dim">Easy mode: glowing squares have been played — tap them to daub.</p>}
               <div className="flex items-center justify-between px-1">
                 <span className="text-sm text-dim">Tap a square when you hear that song</span>

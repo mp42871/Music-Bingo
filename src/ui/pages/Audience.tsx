@@ -3,6 +3,7 @@ import { openChannel, type AudienceMessage } from '../../game/broadcast';
 import { QR } from '../components/QR';
 import { formatTime } from '../../core/io';
 import { MAX_PHONE_URL } from '../components/JoinQr';
+import { badgeText } from '../../core/ear';
 
 /** Width the players' screen is laid out at; it is then scaled to fill any window without scrolling. */
 const DESIGN_WIDTH = 1280;
@@ -147,10 +148,31 @@ export default function Audience() {
           </div>
         )}
       </FitToWindow>
+      {m?.ear && <EarBanner e={m.ear} />}
       {m?.celebrate && <Celebration c={m.celebrate} />}
       {m?.tieBreak && <TieBreak t={m.tieBreak} />}
       <style>{'@keyframes eq { from { height: .6rem } to { height: 7rem } }'}</style>
     </main>
+  );
+}
+
+/** Fastest Ear: who spotted the last song first, for 6 seconds (Game extras → Fastest Ear). */
+function EarBanner({ e }: { e: NonNullable<AudienceMessage['ear']> }) {
+  const [shown, setShown] = useState(Date.now() - e.at < 6000);
+  useEffect(() => {
+    const left = 6000 - (Date.now() - e.at);
+    if (left <= 0) { setShown(false); return; }
+    setShown(true);
+    const t = setTimeout(() => setShown(false), left);
+    return () => clearTimeout(t);
+  }, [e.at]);
+  if (!shown) return null;
+  return (
+    <div data-testid="audience-ear" role="status" className="pointer-events-none fixed inset-x-0 top-6 z-30 flex justify-center px-6">
+      <div className="rounded-3xl border-2 border-deck-a bg-night/90 px-10 py-5 text-center font-display text-6xl text-deck-a shadow-2xl" style={{ textShadow: '0 0 24px currentColor' }}>
+        {badgeText(e.name, e.ms)}
+      </div>
+    </div>
   );
 }
 
