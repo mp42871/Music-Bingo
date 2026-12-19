@@ -19,3 +19,9 @@ test('links in help point at real topics and pages', () => {
     }
   }
 });
+
+test('Bingo Wrapped has a help topic naming its four awards', () => {
+  const t = HELP_TOPICS.find((x) => x.id === 'wrapped');
+  expect(t?.title).toBe('Bingo Wrapped (end-of-night awards)');
+  for (const s of ['Fastest Ear', 'The Overthinker', 'Deep Cuts Legend', 'Trigger-Happy', 'NOT YET']) expect(t?.body).toContain(s);
+});

@@ -369,8 +369,28 @@ All off until you turn them on in [Settings](/settings) → **Game extras**:
 - **Tie-breaker draw** — with several winners, draws one at random on the players’ screen.
 - **Info on phones** — hints, the artist/title you show, and recent songs on players’ phones.
 - **Easy mode** — phones highlight squares for songs already played (players still tap to daub).
-- **Fastest Ear** — phones time how fast players daub each song. Between songs the players’ screen shows who spotted it first (“⚡ Jordan spotted it in 1.6s!”) and each phone shows its own time and place. It only times while nothing gives the song away: the race ends at the first hint or **Reveal**, and doesn’t run while the players’ screen shows the title or artist. Pausing stops the clock. A phone that taps 3 wrong squares sits that song out. It needs live play, so it doesn’t run offline. If you use your own live-play server, run its setup script again first.
+- **Fastest Ear** — phones time how fast players daub each song. Between songs the players’ screen shows who spotted it first (“⚡ Jordan spotted it in 1.6s!”) and each phone shows its own time and place. It only times while nothing gives the song away: the race ends at the first hint or **Reveal**, and doesn’t run while the players’ screen shows the title or artist. Pausing stops the clock. A phone that taps 3 wrong squares sits that song out. It needs live play, so it doesn’t run offline. If you use your own live-play server, run its setup script again first. Its times also feed the [Bingo Wrapped](?t=wrapped) awards.
+- **Bingo Wrapped** — end-of-night awards for phone players when you end the game. See [Bingo Wrapped](?t=wrapped).
 - **Tonight’s playlist** — when you end a game, the songs played are saved as a Spotify playlist with a QR code guests can scan (Spotify songs only).
+`,
+  },
+  {
+    id: 'wrapped', group: 'Running a game', title: 'Bingo Wrapped (end-of-night awards)',
+    body: `
+Turn it on in [Settings](/settings) → **Game extras** → **At the end** → **Bingo Wrapped**. When you press **End game**, the players’ screen shows about 30 seconds of award slides, then Game over. Phones list the awards on their Game over screen, and a player who won one sees “You won …!”. The awards are kept with the game in [History](/history).
+
+The awards (each has its own switch under Bingo Wrapped):
+- **⚡ Fastest Ear** — the quickest average time from a song starting to daubing the right square, over 3 songs or more.
+- **🤔 The Overthinker** — the most marks taken back off (3 or more).
+- **💿 Deep Cuts Legend** — the most songs that only one player spotted before any hint (or while the song played, if there was no hint). It needs 3 phone cards or more. A tie goes to whoever was quicker on those songs.
+- **🚨 Trigger-Happy** — the most BINGO calls that came back NOT YET.
+
+Good to know:
+- It’s for phone players in live play; paper cards aren’t included. Several cards on one phone count as one player, named by the first name they gave when joining (or their card number).
+- While it’s on, phones send every tap to this computer and songs are timed like Fastest Ear — but nothing shows during the game unless you turn on Fastest Ear too.
+- An award nobody qualifies for is skipped. Ties share the award (up to 3 names); with more ties than that, nobody stands out and it’s skipped.
+- If live play can’t be reached when you end the game, the awards that need it are skipped.
+- Nothing new to set up on your own live-play server.
 `,
   },
 
