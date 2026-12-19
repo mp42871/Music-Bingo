@@ -1,17 +1,30 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { PhoneDef } from '../core/phone';
-import { LIVE_REFUSALS, randomCode, type LiveBackend, type LiveClaim, type LiveExtra } from './types';
+import { LIVE_REFUSALS, randomCode, type LiveBackend, type LiveClaim, type LiveExtra, type LiveTable } from './types';
 import type { RemoteMsg } from './remote';
 import { readPages } from './pages';
 
-const friendly = (e: { message?: string } | null, fallback: string) =>
+export const friendly = (e: { message?: string } | null, fallback: string) =>
   new Error(
     /too_many_games/.test(e?.message ?? '') ? 'You’ve started a lot of live games in the last two days — they clear out after two days. Try again later.'
-      : /join_card|claim_card|leave_card|daub_card|race_step|live_daubs|schema cache|column/.test(e?.message ?? '') ? 'Live play needs the newest setup script — copy it from Settings → Live play and run it again in Supabase → SQL Editor.'
+      : /join_card|claim_card|leave_card|daub_card|race_step|live_daubs|start_table|join_table|leave_table|mark_table|clear_table|claim_table|clear_marks|live_tables|live_table_members|live_marks|schema cache|column/.test(e?.message ?? '') ? 'Live play needs the newest setup script — copy it from Settings → Live play and run it again in Supabase → SQL Editor.'
       : e?.message?.includes('relation') ? 'Live play isn’t set up yet — run the setup script in Supabase (Settings → Live play).'
       : e?.message?.includes('permission denied') ? 'Supabase is blocking access — run the latest setup script again in Supabase → SQL Editor (Settings → Live play → Copy setup script).'
         : e?.message || fallback,
   );
+
+/** start_table's answer: the new table's number, or why not (as the player should see it). */
+export function tableNumber(data: unknown): number {
+  if (typeof data === 'string' && /^\d+$/.test(data)) return Number(data);
+  throw new Error(LIVE_REFUSALS[data as string]?.(0) ?? 'Couldn’t start a table — the game may have ended.');
+}
+/** A table function's answer: fine, or the refusal as the player should see it. */
+function tableOk(data: unknown, fallback: string) {
+  if (data === 'ok' || data === undefined || data === null) return;
+  const why = data === 'not_joined' ? 'not_at_table' : (data as string);
+  throw new Error(LIVE_REFUSALS[why]?.(0) ?? fallback);
+}
+type MemberRow = { card_number: number; name: string | null; joined_at: string };
 
 /** Live play on the host's own free Supabase project. */
 type ClaimRow = { id: number; code: string; card_number: number; name: string | null; created_at: string; marks?: number[] | null };
@@ -41,6 +54,24 @@ export function createSupabaseBackend(url: string, key: string): LiveBackend {
     const { data: d, error } = await sb.auth.signInAnonymously();
     if (error || !d.user) throw new Error('Couldn’t sign in to Supabase. In Supabase → Authentication → Sign In / Providers, turn on “Anonymous sign-ins”.');
     return d.user.id;
+  };
+
+  const readTables = async (code: string): Promise<LiveTable[]> => {
+    const [t, m] = await Promise.all([
+      sb.from('live_tables').select('card_number,name').eq('code', code).order('card_number'),
+      sb.from('live_table_members').select('card_number,name,joined_at').eq('code', code).order('joined_at'),
+    ]);
+    if (t.error) throw friendly(t.error, 'Couldn’t read the tables.');
+    const at = (m.data ?? []) as MemberRow[];
+    return ((t.data ?? []) as { card_number: number; name: string }[]).map((r) => {
+      const here = at.filter((x) => x.card_number === r.card_number);
+      return { number: r.card_number, name: r.name, players: here.map((x) => x.name ?? ''), seats: here.length };
+    });
+  };
+  const rpc = async (fn: string, args: Record<string, unknown>, fallback: string) => {
+    const { data, error } = await sb.rpc(fn, args);
+    if (error) throw friendly(error, fallback);
+    return data as unknown;
   };
 
   return {
@@ -81,14 +112,27 @@ export function createSupabaseBackend(url: string, key: string): LiveBackend {
       void sb.from('live_claims').select('*').eq('code', code)
         .gt('created_at', new Date(Date.now() - 120_000).toISOString())
         .then(({ data }) => { for (const r of data ?? []) on.claim(claimRow(r)); });
+      // Table vs Table: the tables and who's at them, now and on every change (a burst of changes reads once).
+      let tableTimer: ReturnType<typeof setTimeout> | null = null;
+      const tablesNow = () => { if (on.tables) void readTables(code).then(on.tables).catch(() => {}); };
+      const tablesSoon = () => { if (!on.tables || tableTimer) return; tableTimer = setTimeout(() => { tableTimer = null; tablesNow(); }, 300); };
+      tablesNow();
       const ch = sb.channel(`live-${code}`)
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'live_players', filter: `code=eq.${code}` }, () => void count())
         .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'live_players' }, () => void count())
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'live_claims', filter: `code=eq.${code}` }, (p) => {
           on.claim(claimRow(p.new as ClaimRow));
-        })
-        .subscribe();
-      return () => { void sb.removeChannel(ch); };
+        });
+      if (on.tables) {
+        ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'live_tables', filter: `code=eq.${code}` }, tablesSoon)
+          .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'live_table_members', filter: `code=eq.${code}` }, tablesSoon)
+          .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'live_table_members', filter: `code=eq.${code}` }, tablesSoon)
+          .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'live_table_members' }, tablesSoon);
+      }
+      ch.subscribe();
+      // Realtime can miss a change (a phone count is cheap): read the tables again every 15 s too.
+      const poll = on.tables ? setInterval(tablesNow, 15_000) : null;
+      return () => { if (poll) clearInterval(poll); if (tableTimer) clearTimeout(tableTimer); void sb.removeChannel(ch); };
     },
     async getGame(code) {
       const { data, error } = await sb.from('live_games').select('code,title,def,status').eq('code', code).maybeSingle();
@@ -146,8 +190,55 @@ export function createSupabaseBackend(url: string, key: string): LiveBackend {
       }));
     },
     async playerNames(code) {
-      const { data } = await sb.from('live_players').select('card_number,name').eq('code', code);
-      return Object.fromEntries((data ?? []).filter((r: { name: string | null }) => r.name).map((r: { card_number: number; name: string }) => [r.card_number, r.name]));
+      const [{ data }, t] = await Promise.all([
+        sb.from('live_players').select('card_number,name').eq('code', code),
+        // An older setup has no tables: then there are none to name.
+        sb.from('live_tables').select('card_number,name').eq('code', code),
+      ]);
+      return {
+        ...Object.fromEntries((data ?? []).filter((r: { name: string | null }) => r.name).map((r: { card_number: number; name: string }) => [r.card_number, r.name])),
+        ...Object.fromEntries(((t.error ? [] : t.data) ?? []).map((r: { card_number: number; name: string }) => [r.card_number, r.name])),
+      };
+    },
+    tables: readTables,
+    async startTable(code, tableName, name, device) {
+      return tableNumber(await rpc('start_table', { p_code: code, p_table: tableName, p_name: name || '', p_device: device }, 'Couldn’t start a table — the game may have ended.'));
+    },
+    async joinTable(code, table, name, device) {
+      tableOk(await rpc('join_table', { p_code: code, p_table: table, p_name: name || '', p_device: device }, 'Couldn’t join the table — the game may have ended.'), 'Couldn’t join the table — the game may have ended.');
+    },
+    async leaveTable(code, device) {
+      await sb.rpc('leave_table', { p_code: code, p_device: device });
+    },
+    async tableMarks(code, table) {
+      const { data, error } = await sb.from('live_marks').select('cell').eq('code', code).eq('card_number', table).eq('is_on', true).order('cell');
+      if (error) throw friendly(error, 'Couldn’t read the table’s board.');
+      return (data ?? []).map((r: { cell: number }) => r.cell);
+    },
+    async markTable(code, table, cell, on, what, device) {
+      tableOk(await rpc('mark_table', {
+        p_code: code, p_table: table, p_cell: cell, p_on: on, p_song: what.song ?? null, p_artist: what.artist ?? null, p_device: device,
+      }, 'Couldn’t save that square — check your connection.'), 'Couldn’t save that square — check your connection.');
+    },
+    async clearTable(code, table, device) {
+      tableOk(await rpc('clear_table', { p_code: code, p_table: table, p_device: device }, 'Couldn’t clear the board — check your connection.'), 'Couldn’t clear the board — check your connection.');
+    },
+    async claimTable(code, table, device) {
+      tableOk(await rpc('claim_table', { p_code: code, p_table: table, p_device: device }, 'Couldn’t send your BINGO — check your connection and try again.'), 'Couldn’t send your BINGO — try again.');
+    },
+    watchTable(code, table, onMark) {
+      // Only this table's squares: "board" is "<code>-<table>".
+      const ch = sb.channel(`table-${code}-${table}`);
+      const take = (p: { new: unknown }) => { const r = p.new as { cell?: number; is_on?: boolean }; if (typeof r.cell === 'number') onMark(r.cell, !!r.is_on); };
+      ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'live_marks', filter: `board=eq.${code}-${table}` }, take)
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'live_marks', filter: `board=eq.${code}-${table}` }, take)
+        .subscribe();
+      return () => { void sb.removeChannel(ch); };
+    },
+    async clearTables(code) {
+      await ensureHost();
+      const data = await rpc('clear_marks', { p_code: code }, 'Couldn’t clear the tables’ boards.');
+      if (data !== 'ok') throw new Error('Only this game’s host can clear the boards.');
     },
     async undaubs(code) {
       try {

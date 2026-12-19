@@ -1,5 +1,6 @@
 import type { PhoneDef } from '../core/phone';
-import { LIVE_REFUSALS, randomCode, type LiveBackend, type LiveClaim, type LiveExtra } from './types';
+import { LIVE_REFUSALS, randomCode, tidyTableName, type LiveBackend, type LiveClaim, type LiveExtra, type LiveTable } from './types';
+import { MAX_TABLES, TABLE_SEATS } from '../core/tables';
 import type { RemoteMsg } from './remote';
 import type { RaceDaub } from '../core/ear';
 
@@ -20,8 +21,34 @@ export function createFakeBackend(opts: { now?: () => number } = {}): LiveBacken
   const players: { code: string; cardNumber: number; name: string; device: string }[] = [];
   const count = (code: string) => { for (const w of watchers) if (w.code === code) w.on.players(players.filter((p) => p.code === code).map((p) => p.cardNumber)); };
   const claims: LiveClaim[] = [];
-  const watchers = new Set<{ code: string; on: { players(cards: number[]): void; claim(c: LiveClaim): void } }>();
+  const watchers = new Set<{ code: string; on: Parameters<LiveBackend['watch']>[1] }>();
   let id = 0;
+  // Table vs Table: tables, the phones at them (one table per phone), each board's marked squares and who's listening to it.
+  const tables: { code: string; number: number; name: string }[] = [];
+  const members: { code: string; device: string; number: number; name: string }[] = [];
+  const marks = new Map<string, Set<number>>();
+  const boardWatchers = new Map<string, Set<(cell: number, on: boolean) => void>>();
+  const refuse = (why: keyof typeof LIVE_REFUSALS): never => { throw new Error(LIVE_REFUSALS[why](0)); };
+  const listTables = (code: string): LiveTable[] => tables.filter((x) => x.code === code).sort((a, b) => a.number - b.number).map((x) => {
+    const at = members.filter((m) => m.code === code && m.number === x.number);
+    return { number: x.number, name: x.name, players: at.map((m) => m.name), seats: at.length };
+  });
+  const tablesChanged = (code: string) => { for (const w of watchers) if (w.code === code) w.on.tables?.(listTables(code)); };
+  const board = (code: string, n: number) => { const k = `${code}:${n}`; if (!marks.has(k)) marks.set(k, new Set()); return marks.get(k)!; };
+  const setMark = (code: string, n: number, cell: number, on: boolean) => {
+    const b = board(code, n);
+    if (on) b.add(cell); else b.delete(cell);
+    for (const f of boardWatchers.get(`${code}:${n}`) ?? []) f(cell, on);
+  };
+  const seated = (code: string, n: number, device: string) => {
+    if (games.get(code)?.status !== 'open') refuse('closed');
+    if (!members.some((m) => m.code === code && m.number === n && m.device === device)) refuse('not_at_table');
+  };
+  const sit = (code: string, n: number, name: string, device: string) => {
+    const i = members.findIndex((m) => m.code === code && m.device === device);
+    if (i >= 0) members.splice(i, 1);
+    members.push({ code, device, number: n, name: name.trim().slice(0, 40) });
+  };
   return {
     claims, players, daubs,
     async publish(title, def, reuse) {
@@ -35,6 +62,7 @@ export function createFakeBackend(opts: { now?: () => number } = {}): LiveBacken
       const w = { code, on };
       watchers.add(w);
       on.players(players.filter((p) => p.code === code).map((p) => p.cardNumber));
+      on.tables?.(listTables(code));
       for (const c of claims) if (c.code === code && c.at > Date.now() - 120_000) on.claim(c); // like after a refresh
       return () => watchers.delete(w);
     },
@@ -89,7 +117,71 @@ export function createFakeBackend(opts: { now?: () => number } = {}): LiveBacken
       return daubs.filter((x) => x.code === code && x.race === song).map(({ code: _c, race: _r, ...x }) => x);
     },
     async playerNames(code) {
-      return Object.fromEntries(players.filter((p) => p.code === code && p.name).map((p) => [p.cardNumber, p.name]));
+      return {
+        ...Object.fromEntries(players.filter((p) => p.code === code && p.name).map((p) => [p.cardNumber, p.name])),
+        ...Object.fromEntries(tables.filter((x) => x.code === code).map((x) => [x.number, x.name])),
+      };
+    },
+    async tables(code) { return listTables(code); },
+    async startTable(code, tableName, name, device) {
+      const g = games.get(code);
+      if (g?.status !== 'open') refuse('closed');
+      if (!g!.def.tables) refuse('not_tables');
+      const t = tidyTableName(tableName);
+      if (!t || t.length > 40) refuse('bad_name');
+      const mine = tables.filter((x) => x.code === code);
+      if (mine.some((x) => x.name.toLowerCase() === t.toLowerCase())) refuse('name_taken');
+      if (mine.length >= MAX_TABLES) refuse('too_many_tables');
+      let n: number;
+      do n = 5000 + Math.floor(Math.random() * 5000); while (mine.some((x) => x.number === n));
+      tables.push({ code, number: n, name: t });
+      sit(code, n, name, device);
+      tablesChanged(code);
+      return n;
+    },
+    async joinTable(code, table, name, device) {
+      if (games.get(code)?.status !== 'open') refuse('closed');
+      if (!tables.some((x) => x.code === code && x.number === table)) refuse('no_table');
+      const here = members.find((m) => m.code === code && m.number === table && m.device === device);
+      if (here) { here.name = name.trim().slice(0, 40); tablesChanged(code); return; }
+      if (members.filter((m) => m.code === code && m.number === table).length >= TABLE_SEATS) refuse('table_full');
+      sit(code, table, name, device);
+      tablesChanged(code);
+    },
+    async leaveTable(code, device) {
+      const i = members.findIndex((m) => m.code === code && m.device === device);
+      if (i >= 0) { members.splice(i, 1); tablesChanged(code); }
+    },
+    async tableMarks(code, table) { return [...board(code, table)].sort((a, b) => a - b); },
+    async markTable(code, table, cell, on, what, device) {
+      seated(code, table, device);
+      setMark(code, table, cell, on);
+      const r = races.get(code);
+      const open = r && !r.ended ? r : null;
+      daubs.push({
+        id: ++daubId, code, card: table, cell, song: what.song ?? null, artist: what.artist ?? null, on, device: `table:${table}`,
+        race: open?.song ?? null, ms: open ? Math.max(0, (open.pausedAt ?? now()) - open.start - open.pausedMs) : 0,
+      });
+    },
+    async clearTable(code, table, device) {
+      seated(code, table, device);
+      for (const cell of [...board(code, table)]) setMark(code, table, cell, false);
+    },
+    async claimTable(code, table, device) {
+      seated(code, table, device);
+      const c = { id: String(++id), code, cardNumber: table, name: tables.find((x) => x.code === code && x.number === table)?.name ?? '', at: Date.now(), marks: [...board(code, table)].sort((a, b) => a - b) };
+      claims.push(c);
+      for (const w of watchers) if (w.code === code) w.on.claim(c);
+    },
+    watchTable(code, table, onMark) {
+      const k = `${code}:${table}`;
+      if (!boardWatchers.has(k)) boardWatchers.set(k, new Set());
+      boardWatchers.get(k)!.add(onMark);
+      return () => { boardWatchers.get(k)?.delete(onMark); };
+    },
+    async clearTables(code) {
+      // Like the server: the boards are emptied without telling each phone (phones re-read on the new round).
+      for (const [k, b] of marks) if (k.startsWith(`${code}:`)) b.clear();
     },
     async undaubs(code) {
       return daubs.filter((x) => x.code === code && !x.on).map((x) => ({ card: x.card, device: x.device }));

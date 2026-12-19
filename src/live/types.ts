@@ -22,6 +22,14 @@ export interface LiveExtra {
   /** Bingo Wrapped: the awards, at Game over. */
   wrapped?: Award[];
 }
+/** Table vs Table: a table in the game — its number (a phone card number), name, and the phones at it. */
+export interface LiveTable {
+  number: number; name: string;
+  /** First names given by the phones at it, oldest first ('' when none was given). */
+  players: string[];
+  /** Phones at it. */
+  seats: number;
+}
 export interface LiveClaim {
   id: string; code: string; cardNumber: number; name: string; at: number;
   /** The squares the phone had marked when it claimed (cell indexes), or null when it didn't send them. */
@@ -36,7 +44,8 @@ export interface LiveBackend {
   /** The host moved on to another game: phones still on `from` follow to `to`. */
   forward(from: string, to: string): Promise<void>;
   /** `players` gets the card numbers held on phones (one per phone card). */
-  watch(code: string, on: { players(cards: number[]): void; claim(c: LiveClaim): void }): () => void;
+  /** In a Table vs Table game, `tables` gets the tables now and whenever one changes. */
+  watch(code: string, on: { players(cards: number[]): void; claim(c: LiveClaim): void; tables?(t: LiveTable[]): void }): () => void;
   // players
   getGame(code: string): Promise<LiveGame | null>;
   /** Just whether the game is open and where it moved to — what phones check every few seconds (tiny). */
@@ -57,12 +66,33 @@ export interface LiveBackend {
   race(code: string, song: number, step: 'start' | 'pause' | 'resume' | 'end'): Promise<void>;
   /** Fastest Ear, host: the daubs that arrived during a race, oldest first. */
   raceDaubs(code: string, song: number): Promise<RaceDaub[]>;
-  /** The name each phone gave, by card number (cards with no name left out). */
+  /** The name each phone gave, by card number (cards with no name left out), and each table's name by its number. */
   playerNames(code: string): Promise<Record<number, string>>;
   /** Bingo Wrapped, host: every un-daub in this game (card and phone fingerprint), oldest first. */
   undaubs(code: string): Promise<{ card: number; device: string }[]>;
   /** Bingo Wrapped, host: the phone fingerprint holding each card (the same fingerprint daubs carry). */
   playerDevices(code: string): Promise<Record<number, string>>;
+  // Table vs Table
+  /** The game's tables, by number. */
+  tables(code: string): Promise<LiveTable[]>;
+  /** Start a table with this name and sit at it (leaving any other): its number. */
+  startTable(code: string, tableName: string, name: string, device: string): Promise<number>;
+  /** Sit at a table (leaving any other). Up to 6 phones a table. */
+  joinTable(code: string, table: number, name: string, device: string): Promise<void>;
+  /** Leave this phone's table (the table stays). */
+  leaveTable(code: string, device: string): Promise<void>;
+  /** The squares marked on a table's board, in order. */
+  tableMarks(code: string, table: number): Promise<number[]>;
+  /** A phone at the table marks or unmarks a square for everyone there (also a daub, with the table as the player). */
+  markTable(code: string, table: number, cell: number, on: boolean, what: { song?: number; artist?: string }, device: string): Promise<void>;
+  /** Clear card: a phone at the table clears the board for everyone there. */
+  clearTable(code: string, table: number, device: string): Promise<void>;
+  /** BINGO from a phone at the table: the claim carries the table's name and saved board. */
+  claimTable(code: string, table: number, device: string): Promise<void>;
+  /** A table's squares as they change. */
+  watchTable(code: string, table: number, onMark: (cell: number, on: boolean) => void): () => void;
+  /** Host: a clear-card round clears every table's board. */
+  clearTables(code: string): Promise<void>;
   /** Host remote: a relay between the DJ screen and the phones that know `secret` (never echoes to the sender). */
   remote(secret: string, onMsg: (m: RemoteMsg) => void, onStatus?: (ok: boolean) => void): RemoteLink;
 }
@@ -77,7 +107,18 @@ export const LIVE_REFUSALS: Record<string, (n: number) => string> = {
   not_joined: (n) => `Card ${pad(n)} isn’t on this phone any more — remove it and add it again.`,
   full: () => 'This game is full — play along on a paper card, or ask the host.',
   too_many_cards: () => 'That’s the most cards one phone can hold in this game.',
+  name_taken: () => 'That name’s taken — join it, or pick another.',
+  table_full: () => 'That table is full (6 phones). Pick another, or start a new table.',
+  too_many_tables: () => 'This game has 100 tables already — join one of them.',
+  no_table: () => 'That table isn’t in this game any more — pick another.',
+  not_at_table: () => 'You’re not at this table any more — pick it again from the list.',
+  bad_name: () => 'Give your table a name (up to 40 letters).',
+  not_tables: () => 'This game isn’t a Table vs Table game.',
+  slow: () => 'Slow down — too many taps in a minute.',
 };
+
+/** A table name as kept: spaces trimmed and runs of spaces made one. */
+export const tidyTableName = (s: string) => s.replace(/\s+/g, ' ').trim();
 
 /** A random id for this phone, kept in the browser, so a player can come back to their cards. */
 export function deviceId(): string {

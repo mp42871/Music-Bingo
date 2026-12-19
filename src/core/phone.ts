@@ -21,6 +21,8 @@ export interface PhoneDef {
   theme?: string;
   /** Live play: the host started another game — phones move to this code. */
   next?: string;
+  /** Table vs Table: phones play at tables (layout is the boards' 6×6 or 7×7). */
+  tables?: true;
 }
 
 /** "1-5,9" from [1,2,3,4,5,9]. */
