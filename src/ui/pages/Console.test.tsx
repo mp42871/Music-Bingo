@@ -18,13 +18,13 @@ vi.mock('../../drive/service', () => ({ driveService: () => ({}), preloadGoogle:
 const pool = catPool();
 let port: PlaybackPort & Record<string, ReturnType<typeof vi.fn>>;
 
-async function setup(calls: string[] = []) {
+async function setup(calls: string[] = [], over: Partial<Game> = {}) {
   const { set } = generateCardSet(pool, layout(), { seed: 1, count: 10, startNumber: 1 });
   await repo.saveCardSet({ ...set, id: 'cs1' });
   const order = [...calls, ...pool.songs.map((s) => s.id).filter((id) => !calls.includes(id))];
   const game: Game = {
     id: 'g1', name: 'Friday', createdAt: 1, pool, cardSetId: 'cs1', settings: { ...DEFAULT_CLIP, startMode: 'beginning', fadeSec: 0 },
-    callOrder: order, calls: calls.map((songId, i) => ({ songId, at: i })), rounds: [{ patternId: 'line', winners: [], startCall: 0 }], status: 'live',
+    callOrder: order, calls: calls.map((songId, i) => ({ songId, at: i })), rounds: [{ patternId: 'line', winners: [], startCall: 0 }], status: 'live', ...over,
   };
   await repo.saveGame(game);
   port = {
@@ -173,6 +173,30 @@ test('a quick game opens with the phone QR on and a print link ready', async () 
   await waitFor(() => expect(useGame.getState().showQr).toBe(true));
 });
 
+/** Three songs in round 1, then a clear-card round 2 in which card #0001's top row has played. */
+function clearRound(row: string[]): Partial<Game> {
+  const others = pool.songs.map((s) => s.id).filter((id) => !row.includes(id));
+  return {
+    calls: [...others.slice(0, 3), ...row].map((songId, i) => ({ songId, at: i })),
+    callOrder: [...row, ...others],
+    rounds: [{ patternId: 'line', winners: [], startCall: 0, endCall: 3 }, { patternId: 'line', winners: [], startCall: 3, clear: true }],
+  };
+}
+
+test('checking a card in a clear-card round counts songs from the round’s start, and records from the game’s start', async () => {
+  const { set } = generateCardSet(pool, layout(), { seed: 1, count: 10, startNumber: 1 });
+  const row = set.cards[0].cells.slice(0, 5).map((c) => (c.kind === 'song' ? c.songId : ''));
+  await setup([], clearRound(row));
+  await userEvent.click(screen.getByRole('button', { name: 'Check a card' }));
+  const dlg = await screen.findByRole('dialog', { name: 'Check a card' });
+  await userEvent.type(within(dlg).getByLabelText('Card number'), '1');
+  await userEvent.click(within(dlg).getByRole('button', { name: 'Check' }));
+  expect(await within(dlg).findByText('Bingo on song 5 of 5')).toBeInTheDocument();
+  expect(within(dlg).queryByText(/Marked \d/)).toBeNull();
+  await userEvent.click(within(dlg).getByRole('button', { name: 'Record winner' }));
+  await waitFor(() => expect(useGame.getState().game!.rounds[1].winners[0]?.atCall).toBe(8));
+});
+
 describe('live play', () => {
   afterEach(async () => { (await import('../../live/config')).setLiveBackend(undefined); });
 
@@ -195,6 +219,63 @@ describe('live play', () => {
     await act(async () => { await fake.claim(code, 2, 'Lee', 'phoneL'); });
     expect(await screen.findByText(/Lee · card #0002/)).toBeInTheDocument();
     expect(screen.getAllByText(/NOT YET/).length).toBeGreaterThan(0);
+  });
+
+  test('Check card on a phone claim shows the player’s marks against the played songs', async () => {
+    const { createFakeBackend } = await import('../../live/fake');
+    const { setLiveBackend } = await import('../../live/config');
+    const fake = createFakeBackend();
+    setLiveBackend(fake);
+    const { set } = generateCardSet(pool, layout(), { seed: 1, count: 10, startNumber: 1 });
+    const row = set.cards[0].cells.slice(0, 5).map((c) => (c.kind === 'song' ? c.songId : ''));
+    await setup(row); // card #0001's top row has played
+    const code = (await screen.findByText(/Live: \d{4}/)).textContent!.match(/\d{4}/)![0];
+    // Squares 0–3 marked and played, square 5 marked but not played, square 4 played but not marked.
+    await act(async () => { await fake.join(code, 1, 'Sam', 'phoneS'); await fake.claim(code, 1, 'Sam', 'phoneS', [0, 1, 2, 3, 5]); });
+    const pop = await screen.findByRole('alert', { name: /BINGO claim/ });
+    await userEvent.click(within(pop).getByRole('button', { name: 'Check card' }));
+    const dlg = await screen.findByRole('dialog', { name: 'Check a card' });
+    expect(await within(dlg).findByText('Marked 5 · 1 not played · 1 missed')).toBeInTheDocument();
+    for (const t of ['✓ marked and played', '✗ marked but not played', '○ played but not marked']) expect(within(dlg).getByText(t)).toBeInTheDocument();
+    const cells = within(dlg).getAllByRole('gridcell');
+    expect(cells.slice(0, 4).map((c) => c.getAttribute('data-compare'))).toEqual(['ok', 'ok', 'ok', 'ok']);
+    expect(cells[4]).toHaveAttribute('data-compare', 'missed');
+    expect(cells[5]).toHaveAttribute('data-compare', 'wrong');
+    expect(cells[6]).not.toHaveAttribute('data-compare');
+  });
+
+  test('a claim without marks says so', async () => {
+    const { createFakeBackend } = await import('../../live/fake');
+    const { setLiveBackend } = await import('../../live/config');
+    const fake = createFakeBackend();
+    setLiveBackend(fake);
+    const { set } = generateCardSet(pool, layout(), { seed: 1, count: 10, startNumber: 1 });
+    const row = set.cards[0].cells.slice(0, 5).map((c) => (c.kind === 'song' ? c.songId : ''));
+    await setup(row);
+    const code = (await screen.findByText(/Live: \d{4}/)).textContent!.match(/\d{4}/)![0];
+    await act(async () => { await fake.join(code, 1, 'Sam', 'phoneS'); await fake.claim(code, 1, 'Sam', 'phoneS'); });
+    await userEvent.click(within(await screen.findByRole('alert', { name: /BINGO claim/ })).getByRole('button', { name: 'Check card' }));
+    const dlg = await screen.findByRole('dialog', { name: 'Check a card' });
+    expect(await within(dlg).findByText('This phone didn’t send its marks.')).toBeInTheDocument();
+    expect(within(dlg).getByText('VALID')).toBeInTheDocument();
+    expect(within(dlg).getAllByRole('gridcell').some((c) => c.hasAttribute('data-compare'))).toBe(false);
+  });
+
+  test('recording a winner in a clear-card round stores the song number from the start of the game', async () => {
+    const { createFakeBackend } = await import('../../live/fake');
+    const { setLiveBackend } = await import('../../live/config');
+    const fake = createFakeBackend();
+    setLiveBackend(fake);
+    const { set } = generateCardSet(pool, layout(), { seed: 1, count: 10, startNumber: 1 });
+    const row = set.cards[0].cells.slice(0, 5).map((c) => (c.kind === 'song' ? c.songId : ''));
+    await setup([], clearRound(row));
+    const code = (await screen.findByText(/Live: \d{4}/)).textContent!.match(/\d{4}/)![0];
+    await act(async () => { await fake.join(code, 1, 'Sam', 'phoneS'); await fake.claim(code, 1, 'Sam', 'phoneS', [0, 1, 2, 3, 4]); });
+    const pop = await screen.findByRole('alert', { name: /BINGO claim/ });
+    expect(pop).toHaveTextContent('(on song 5)');
+    await userEvent.click(within(pop).getByRole('button', { name: 'Record winner' }));
+    await waitFor(() => expect(useGame.getState().game!.rounds[1].winners[0]?.atCall).toBe(8));
+    expect(useGame.getState().game!.rounds[1].winners[0].atCall).toBeGreaterThan(3);
   });
 
   test('phone cards with bingo show in "Cards with bingo", marked as on a phone', async () => {

@@ -34,6 +34,16 @@ test('marked cells carry data-marked and toggle calls back', async () => {
   expect(onToggle).toHaveBeenCalledWith(1);
 });
 
+test('compare marks show on the cells as data-compare', () => {
+  const compare = card.cells.map((c, i) => (c.kind === 'free' ? null : i === 0 ? 'ok' : i === 1 ? 'wrong' : i === 2 ? 'missed' : null)) as ('ok' | 'wrong' | 'missed' | null)[];
+  render(<CardGrid card={card} layout={layout()} songsById={byId} style={DEFAULT_STYLE} compare={compare} />);
+  const cells = screen.getAllByRole('gridcell');
+  expect(cells[0]).toHaveAttribute('data-compare', 'ok');
+  expect(cells[1]).toHaveAttribute('data-compare', 'wrong');
+  expect(cells[2]).toHaveAttribute('data-compare', 'missed');
+  expect(cells[3]).not.toHaveAttribute('data-compare');
+});
+
 test('mystery column prints a question mark header', () => {
   render(<CardGrid card={card} layout={layout()} songsById={byId} style={{ ...DEFAULT_STYLE, mysteryColumn: 2 }} />);
   const headers = screen.getAllByRole('columnheader');

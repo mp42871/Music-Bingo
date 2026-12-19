@@ -5,6 +5,7 @@
 import { create } from 'zustand';
 import { checkClaim, missingCount } from '../core/claim';
 import { patternName } from '../core/patterns';
+import { absoluteCall, liveCalls } from '../core/rounds';
 import { liveBackend } from '../live/config';
 import { HEARTBEAT_MS, newRemoteKey, parseCmd, type RemoteCmd, type RemoteLink, type RemoteReply, type RemoteState } from '../live/remote';
 import { currentRound, hintProgress, songLabel, useGame } from './store';
@@ -20,7 +21,9 @@ export function remoteState(): RemoteState | null {
   if (!game || !cs || !ctrl) return null;
   const cur = cs.currentId ? songs.get(cs.currentId) : undefined;
   // Play-it-yourself: the song on deck only counts once it's marked played — still show it as this song's number.
-  const waiting = !!cs.currentId && cs.phase === 'manual' && !game.calls.some((c) => c.songId === cs.currentId);
+  // Only songs since the latest clear-card round count, and song numbers are counted from there.
+  const played = liveCalls(game);
+  const waiting = !!cs.currentId && cs.phase === 'manual' && !played.some((c) => c.songId === cs.currentId);
   const round = currentRound(game);
   const clipMs = game.settings.clipSec * 1000;
   const inGap = cs.phase === 'gap' || (cs.phase === 'paused' && cs.pausedFrom === 'gap');
@@ -31,8 +34,8 @@ export function remoteState(): RemoteState | null {
     title: game.name,
     round: game.rounds.length || 1,
     pattern: round ? patternName(round.patternId) : 'Single line',
-    callNumber: game.calls.length + (waiting ? 1 : 0),
-    total: game.calls.length + ctrl.upcoming().length + (waiting ? 1 : 0),
+    callNumber: played.length + (waiting ? 1 : 0),
+    total: played.length + ctrl.upcoming().length + (waiting ? 1 : 0),
     phase: cs.phase,
     song: cur && cs.phase !== 'idle' ? { title: songLabel(cur), artist: cur.artist } : null,
     hidden: !!game.settings.hideTitles && !revealed && cs.phase !== 'done',
@@ -51,7 +54,7 @@ function checkReply(id: string, card: number): RemoteReply {
   const r = game && cardSet ? checkClaim(cardSet, game, card) : null;
   if (!game || !r) return { id, kind: 'check', card, found: false };
   const atCall = r.result.firstValidAtCall;
-  const s = atCall ? songs.get(game.calls[atCall - 1]?.songId) : undefined;
+  const s = atCall ? songs.get(liveCalls(game)[atCall - 1]?.songId) : undefined;
   return {
     id, kind: 'check', card, found: true, valid: r.result.valid, atCall,
     ...(r.result.valid && s ? { song: `${songLabel(s)} — ${s.artist}` } : {}),
@@ -90,7 +93,7 @@ export async function runRemote(cmd: RemoteCmd): Promise<RemoteReply | null> {
       if (!r) return no(`Card ${cardNo(cmd.card)} isn’t in this game.`);
       if (!r.result.valid) return no(`Card ${cardNo(cmd.card)} doesn’t have bingo yet — nothing recorded.`);
       if (!st.game.rounds.length) return no('No round is running.');
-      await st.recordWinner({ cardNumber: cmd.card, ...(cmd.name ? { name: cmd.name } : {}), atCall: r.result.firstValidAtCall ?? st.game.calls.length });
+      await st.recordWinner({ cardNumber: cmd.card, ...(cmd.name ? { name: cmd.name } : {}), atCall: r.result.firstValidAtCall !== null ? absoluteCall(st.game, r.result.firstValidAtCall) : st.game.calls.length });
       for (const claim of useGame.getState().live.claims) if (claim.cardNumber === cmd.card) useGame.getState().dismissClaim(claim.id);
       return { id: cmd.id, kind: 'record', card: cmd.card, ok: true, message: `Recorded ${cardNo(cmd.card)}${cmd.name ? ` (${cmd.name})` : ''} as a winner.` };
     }

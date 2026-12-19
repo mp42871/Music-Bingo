@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { cleanTitle } from '../../core/io';
 import { resolveColors } from '../../core/style';
+import type { CompareMark } from '../../core/claim';
 import type { Card, CardLayout, Cell, PrintStyle, Song } from '../../core/types';
 import { QR } from './QR';
 import '../card.css';
@@ -52,11 +53,16 @@ export function shrinkToFit(root: HTMLElement) {
   }
 }
 
-export function CardGrid({ card, layout, songsById, style, marked, highlightMask, uncalled, played, onToggle, showQr, hideNumber, className = '' }: {
+const COMPARE_BADGE = { ok: '✓', wrong: '✗', missed: '○' } as const;
+const COMPARE_TITLE = { ok: 'Marked and played', wrong: 'Marked but not played', missed: 'Played but not marked' } as const;
+
+export function CardGrid({ card, layout, songsById, style, marked, highlightMask, uncalled, played, compare, onToggle, showQr, hideNumber, className = '' }: {
   card: Card; layout: CardLayout; songsById: Map<string, Song>; style: PrintStyle;
   marked?: boolean[]; highlightMask?: number[] | null; uncalled?: boolean[];
   /** Easy mode on phones: squares whose song has been played (a hint, not a daub). */
   played?: boolean[];
+  /** The DJ's check of a phone claim: each square's mark against the songs played. */
+  compare?: CompareMark[];
   onToggle?: (i: number) => void; showQr?: boolean; hideNumber?: boolean; className?: string;
 }) {
   const n = layout.size;
@@ -123,11 +129,14 @@ export function CardGrid({ card, layout, songsById, style, marked, highlightMask
                 'data-hl': hl.has(i) ? 'true' : undefined,
                 'data-uncalled': uncalled?.[i] ? 'true' : undefined,
                 'data-played': played?.[i] && !marked?.[i] ? 'true' : undefined,
+                'data-compare': compare?.[i] ?? undefined,
                 style: art ? { backgroundImage: `url(${t.art})` } : undefined,
               };
+              const cmp = compare?.[i];
               const inner = free && style.theme === 'vinyl'
                 ? <span className="bc-disc" style={{ fontSize: fitSize(t.main, n, true) }}>{t.main}</span>
                 : (<>
+                  {cmp && <i className="bc-cmp" title={COMPARE_TITLE[cmp]}>{COMPARE_BADGE[cmp]}</i>}
                   <span style={{ fontSize: fitSize(t.main, n) }}>{t.main}</span>
                   {t.sub && <span className="bc-artist" style={{ fontSize: fitSize(t.sub, n, true) }}>{t.sub}</span>}
                 </>);

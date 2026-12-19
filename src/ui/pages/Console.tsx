@@ -8,6 +8,7 @@ import { phoneUrl } from '../../core/phone';
 import { setPhoneDef } from '../../game/phoneLink';
 import { liveWinners } from '../../core/check';
 import { patternName } from '../../core/patterns';
+import { absoluteCall, liveCalls } from '../../core/rounds';
 import { currentRound, hintProgress, hybridPort, inPlayCards, roundMasks, songExtras, useGame } from '../../game/store';
 import { GamePlan } from '../console/GamePlan';
 import { ClipSettingsPanel } from '../components/ClipSettingsPanel';
@@ -43,7 +44,7 @@ export default function Console() {
   const g = useGame();
   const [missing, setMissing] = useState(false);
   const [roundDlg, setRoundDlg] = useState(false);
-  const [checking, setChecking] = useState<number | null | 'open'>(null);
+  const [checking, setChecking] = useState<{ card: number | 'open'; marks?: number[] | null } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(true);
   const [params] = useSearchParams();
   const fresh = params.get('new') === '1';
@@ -139,16 +140,16 @@ export default function Console() {
   // Printed cards plus every phone card in play (live play tells us which numbers phones hold).
   const live = useMemo(() => {
     if (!game || !cardSet) return [];
-    return liveWinners(inPlayCards(cardSet, game, phoneCards), game.calls, masks, songs).sort((a, b) => a - b);
+    return liveWinners(inPlayCards(cardSet, game, phoneCards), liveCalls(game), masks, songs).sort((a, b) => a - b);
   }, [game, cardSet, masks, songs, phoneCards]);
 
   if (missing) return <main className="mx-auto max-w-7xl px-4 py-6">Game not found. <Link className="text-deck-a underline" to="/">Back</Link></main>;
   if (!game || !cs || !ctrl) return <main className="mx-auto max-w-7xl px-4 py-6 text-dim">Loading…</main>;
 
   // Checking a claim pauses the music (and the break countdown); press play to carry on.
-  const openCheck = (n: number | 'open') => {
+  const openCheck = (card: number | 'open', marks?: number[] | null) => {
     if (cs.phase === 'playing' || cs.phase === 'gap') void ctrl.togglePause();
-    setChecking(n);
+    setChecking({ card, ...(marks !== undefined ? { marks } : {}) });
   };
   const round = currentRound(game);
   const cur = cs.currentId ? songs.get(cs.currentId) : undefined;
@@ -158,7 +159,9 @@ export default function Console() {
   const removed = game.pool.songs.filter((s) => !s.excluded && !inOrder.has(s.id)).map((s) => s.id);
   const recorded = round?.winners.map((w) => w.cardNumber) ?? [];
   // Play-it-yourself: the song on deck is only counted once you press Played — still show it as this song's number.
-  const waitingToCount = !!cs.currentId && cs.phase === 'manual' && !game.calls.some((c) => c.songId === cs.currentId);
+  // Only songs since the latest clear-card round count, and song numbers are counted from there.
+  const played = liveCalls(game);
+  const waitingToCount = !!cs.currentId && cs.phase === 'manual' && !played.some((c) => c.songId === cs.currentId);
   const { shown: hintsShown, max: hintsMax } = hintProgress(game, cs, cur, g.hintLevel);
   const currentHints = songExtras(game, cs, cur, g.hintLevel).hints ?? [];
   // Games made only of YouTube songs or songs you play yourself don't need a Spotify device.
@@ -207,8 +210,8 @@ export default function Console() {
                 <strong className={c.valid ? 'text-ok' : 'text-deck-b'}>{c.valid ? 'VALID ✓' : 'NOT YET'}</strong>
                 <span className="text-dim">{c.valid ? ` (on song ${c.atCall})` : c.missing !== null ? ` (needs ${c.missing} more)` : ' (card not found)'}</span>
               </span>
-              <button type="button" className="btn text-sm" onClick={() => openCheck(c.cardNumber)}>Check card</button>
-              {c.valid && <button type="button" className="btn btn-a text-sm" onClick={async () => { await g.recordWinner({ cardNumber: c.cardNumber, name: c.name || undefined, atCall: c.atCall ?? game.calls.length }); g.dismissClaim(c.id); }}>Record winner</button>}
+              <button type="button" className="btn text-sm" onClick={() => openCheck(c.cardNumber, c.marks ?? null)}>Check card</button>
+              {c.valid && <button type="button" className="btn btn-a text-sm" onClick={async () => { await g.recordWinner({ cardNumber: c.cardNumber, name: c.name || undefined, atCall: c.atCall !== null ? absoluteCall(game, c.atCall) : game.calls.length }); g.dismissClaim(c.id); }}>Record winner</button>}
               <button type="button" className="btn text-sm" aria-label="Dismiss claim" onClick={() => g.dismissClaim(c.id)}>✕</button>
             </div>
           ))}
@@ -260,7 +263,7 @@ export default function Console() {
               </div>
             )}
           </div>
-          <Deck cs={cs} song={cur} callNumber={game.calls.length + (waitingToCount ? 1 : 0)} total={game.calls.length + upcoming.length + (waitingToCount ? 1 : 0)} hidden={hidden}
+          <Deck cs={cs} song={cur} callNumber={played.length + (waitingToCount ? 1 : 0)} total={played.length + upcoming.length + (waitingToCount ? 1 : 0)} hidden={hidden}
             onReveal={() => g.setReveal(true)} onSeek={(ms) => ctrl.seekTo(ms)} clipMs={game.settings.clipSec * 1000}
             onPlayed={() => ctrl.markPlayed()} source={g.source} />
           {/* YouTube's own player: it has to stay visible (at least 200×200) while it plays. */}
@@ -303,14 +306,14 @@ export default function Console() {
             <label className="ml-auto flex items-center gap-2"><input type="checkbox" checked={g.revealed} onChange={(e) => g.setReveal(e.target.checked)} /> Reveal this song on the players’ screen now</label>
             <label className="flex items-center gap-2"><input type="checkbox" checked={g.showQr} onChange={(e) => g.setShowQr(e.target.checked)} /> Show how to join on the players’ screen</label>
           </div>
-          <Queue upcoming={upcoming} removed={removed} calls={game.calls} songs={songs}
+          <Queue upcoming={upcoming} removed={removed} calls={played} songs={songs}
             onReorder={(ids) => ctrl.reorder(ids)} onPlayNow={(id) => ctrl.jumpTo(id)} onRemove={(id) => ctrl.remove(id)}
             onRestore={(id) => ctrl.insert(id, upcoming.length)} onReplayCalled={(id) => ctrl.jumpTo(id)} />
         </div>
         <div className="flex flex-col gap-5">
           <WinnerTracker live={live} recorded={recorded} onPhone={phoneCards} onCheck={(n) => openCheck(n)} inPlay={game.inPlay} />
           <GamePlan printed={cardSet?.cards.map((c) => c.number) ?? []} inPlay={game.inPlay} firstBingoAt={game.firstBingoAt}
-            plan={g.plan} callsSoFar={game.calls.length} onSave={(p) => void g.setPlan(p)} />
+            plan={g.plan} callsSoFar={played.length} onSave={(p) => void g.setPlan(p)} />
           <div className="panel p-4">
             <div className="mb-2 flex items-center justify-between gap-2">
               <h2 className="font-bold">Offline</h2>
@@ -356,7 +359,7 @@ export default function Console() {
         <OfflinePrepDialog set={cardSet} onLinked={() => { void g.reloadFileLinks(); void loadFiles(); }} onClose={() => { setPrep(false); void g.reloadFileLinks(); void loadFiles(); }} />
       )}
       {showRemote && <RemoteDialog onClose={() => setShowRemote(false)} />}
-      {checking !== null && <ClaimPanel initial={checking === 'open' ? null : checking} onClose={() => setChecking(null)} />}
+      {checking !== null && <ClaimPanel initial={checking.card === 'open' ? null : checking.card} marks={checking.marks} onClose={() => setChecking(null)} />}
     </main>
   );
 }

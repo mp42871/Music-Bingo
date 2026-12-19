@@ -150,6 +150,23 @@ test('recording a winner only works for a card with bingo, and clears its phone 
   expect(p.last().winners).toEqual([{ cardNumber: 1, name: 'Sam' }]);
 });
 
+test('in a clear-card round the remote counts the round’s songs and records song numbers from the game’s start', async () => {
+  const row = topRow(1);
+  const others = pool.songs.map((s) => s.id).filter((id) => !row.includes(id));
+  await setup([...others.slice(0, 3), ...row], {
+    callOrder: [...row, ...others],
+    rounds: [{ patternId: 'line', winners: [], startCall: 0, endCall: 3 }, { patternId: 'line', winners: [], startCall: 3, clear: true }],
+  });
+  const p = phone();
+  await p.press({ t: 'hello' });
+  expect(p.last().callNumber).toBe(5);
+  expect(p.last().total).toBe(pool.songs.length);
+  await p.press({ t: 'check', id: 'c1', card: 1 });
+  expect(p.replies()[0]).toMatchObject({ id: 'c1', valid: true, atCall: 5, song: expect.stringContaining(useGame.getState().songs.get(row.at(-1)!)!.title) });
+  await p.press({ t: 'record', id: 'r1', card: 1, name: 'Sam' });
+  expect(useGame.getState().game!.rounds[1].winners).toMatchObject([{ cardNumber: 1, name: 'Sam', atCall: 8 }]);
+});
+
 test('hidden titles are marked hidden for the remote', async () => {
   await setup([], { settings: { ...DEFAULT_CLIP, startMode: 'beginning', fadeSec: 0, hideTitles: true } });
   const p = phone();

@@ -4,6 +4,7 @@ import { DEFAULT_CLIP } from '../../core/clip';
 import { makeCallOrder } from '../../core/forecast';
 import { PATTERNS } from '../../core/patterns';
 import { randomSeed, uid } from '../../core/rng';
+import { liveCalls } from '../../core/rounds';
 import type { CardSet, ClipSettings, Game, Song } from '../../core/types';
 import { getSetting, listCardSets, listGames, saveGame } from '../../db/repo';
 import { fileLinksFor } from '../../game/liveSongs';
@@ -121,7 +122,7 @@ export default function Home() {
               <li key={g.id} className="relative">
                 <Link to={`/console/${g.id}`} className="panel block p-4 pr-12 hover:border-deck-a">
                   <div className="font-semibold">{g.name}</div>
-                  <div className="text-sm text-dim">{g.calls.length} of {g.callOrder.length} songs played · round {g.rounds.length}</div>
+                  <div className="text-sm text-dim">{liveCalls(g).length} of {g.callOrder.length} songs played · round {g.rounds.length}</div>
                 </Link>
                 <button type="button" aria-label={`Clear ${g.name}`} title="End this game (it stays in History)"
                   className="absolute right-2 top-2 rounded px-2 py-1 text-dim hover:text-deck-b"
