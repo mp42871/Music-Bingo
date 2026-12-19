@@ -23,7 +23,8 @@ import { fileLinksFor, liveSongsFor } from './liveSongs';
 import { withLatestFiles } from '../core/offline';
 import { getAccessToken } from '../spotify/auth';
 import { liveBackend, encodeProject, hostProject, siteProject } from '../live/config';
-import type { LiveClaim, LiveExtra } from '../live/types';
+import type { LiveClaim, LiveExtra, LiveTable } from '../live/types';
+import { gameCardSet } from '../core/tables';
 import { liveDef } from './phoneLink';
 import { checkClaim, findCard, missingCount } from '../core/claim';
 import { loadPlayer } from '../spotify/sdk';
@@ -87,8 +88,13 @@ export const hybridPort = (): PlaybackPort => createHybridPort({
 });
 
 export interface LiveClaimView extends LiveClaim { valid: boolean; atCall: number | null; missing: number | null }
-export interface LiveState { code: string | null; players: number; /** card numbers held on phones */ phoneCards: number[]; claims: LiveClaimView[]; error: string | null; joinUrl: string | null; site: string; typed: boolean }
-const NO_LIVE: LiveState = { code: null, players: 0, phoneCards: [], claims: [], error: null, joinUrl: null, site: '', typed: false };
+export interface LiveState {
+  code: string | null; players: number; /** card numbers held on phones (in Table vs Table: every table's number) */ phoneCards: number[];
+  claims: LiveClaimView[]; error: string | null; joinUrl: string | null; site: string; typed: boolean;
+  /** Table vs Table: the game's tables and who's at them. */
+  tables: LiveTable[];
+}
+const NO_LIVE: LiveState = { code: null, players: 0, phoneCards: [], claims: [], error: null, joinUrl: null, site: '', typed: false, tables: [] };
 let unwatch: (() => void) | null = null;
 
 interface GameStore {
@@ -252,7 +258,9 @@ export const useGame = create<GameStore>((set, get) => ({
     set({ source: null });
     const stored = await getGame(id);
     if (!stored) return false;
-    const cardSet = (await getCardSet(stored.cardSetId)) ?? null;
+    const printed = (await getCardSet(stored.cardSetId)) ?? null;
+    // A Table vs Table game plays on its table boards (same songs, 6×6 or 7×7, no printed cards).
+    const cardSet = printed ? gameCardSet(printed, stored) : null;
     // Pick up music files linked in the playlist(s) since the cards were made.
     const live = cardSet ? await fileLinksFor(cardSet) : await liveSongsFor({ poolId: stored.pool.id });
     const game = { ...stored, pool: { ...stored.pool, songs: withLatestFiles(stored.pool.songs, live) } };
@@ -337,6 +345,11 @@ export const useGame = create<GameStore>((set, get) => ({
     if (!g) return;
     const round: Round = { patternId, customMask, winners: [], startCall: g.calls.length, ...(clear ? { clear: true } : {}) };
     let next: Game = { ...g, rounds: [...g.rounds, round], roundPlan: withPlanned(g.roundPlan, g.rounds, g.rounds.length, planned(round)) };
+    if (clear && g.tables && get().live.code) {
+      // Table vs Table: every table's board is cleared on the live-play server too.
+      const code = get().live.code!;
+      void liveBackend().then((b) => b?.clearTables(code)).catch((e) => set((st) => ({ errors: [...st.errors.slice(-3), e instanceof Error ? e.message : String(e)] })));
+    }
     if (clear) {
       // Clear cards: every song in the game comes back (songs the host took out stay out), in a fresh shuffle.
       const old = get().ctrl;
@@ -415,7 +428,8 @@ export const useGame = create<GameStore>((set, get) => ({
     if (!backend) return;
     set((st) => ({ live: { ...st.live, error: null } }));
     try {
-      const code = await backend.publish(game.name, liveDef(cardSet), game.liveCode);
+      const def = game.tables ? { ...liveDef(cardSet), tables: true as const } : liveDef(cardSet);
+      const code = await backend.publish(game.name, def, game.liveCode);
       if (get().game?.id !== game.id) return;
       if (game.liveCode !== code) { const next = { ...get().game!, liveCode: code }; set({ game: next }); await saveSafe(next); }
       // Players still on the previous game's page follow to this one — no new QR code needed.
@@ -432,6 +446,7 @@ export const useGame = create<GameStore>((set, get) => ({
       unwatch?.();
       unwatch = backend.watch(code, {
         players: (cards) => {
+          if (game.tables) return; // phones play at tables in this game
           const phoneCards = [...new Set(cards)].sort((a, b) => a - b);
           const changed = phoneCards.join() !== get().live.phoneCards.join();
           set((st) => ({ live: { ...st.live, players: cards.length, phoneCards } }));
@@ -455,6 +470,15 @@ export const useGame = create<GameStore>((set, get) => ({
           }
           broadcast();
         },
+        ...(game.tables ? {
+          tables: (tables: LiveTable[]) => {
+            // Every table counts as a card in play (an empty table can be joined again).
+            const phoneCards = tables.map((t) => t.number).sort((a, b) => a - b);
+            const changed = phoneCards.join() !== get().live.phoneCards.join();
+            set((st) => ({ live: { ...st.live, tables, phoneCards, players: tables.reduce((n, t) => n + t.seats, 0) } }));
+            if (changed && get().game?.firstBingoAt) get().replan();
+          },
+        } : {}),
       });
       broadcast();
     } catch (e) {
@@ -549,7 +573,7 @@ function broadcast() {
   const cur = cs.currentId ? songs.get(cs.currentId) : undefined;
   const style = { ...DEFAULT_STYLE, ...cardSet?.style };
   const msg: AudienceMessage = {
-    type: 'state', title: style.title || game.name,
+    type: 'state', title: game.tables ? 'Table vs Table' : style.title || game.name, ...(game.tables ? { tables: true } : {}),
     // At Game over: every song in the game, not only those since the last clear-card round.
     callNumber: game.status === 'finished' ? game.calls.length : liveCalls(game).length + (cs.phase === 'manual' && cs.currentId && !liveCalls(game).some((c) => c.songId === cs.currentId) ? 1 : 0),
     total: game.callOrder.length,
@@ -558,7 +582,8 @@ function broadcast() {
     revealed: revealed && cur ? { title: songLabel(cur), artist: cur.artist, art: cur.artUrl } : null,
     ...songExtras(game, cs, cur, hintLevel),
     // Offline play is paper cards only: no phone QR or join details while this computer is offline.
-    phoneUrl: showQr && online && cardSet ? cachedPhoneUrl(cardSet) : undefined,
+    // Table vs Table has no phone cards on their own: phones join tables through live play.
+    phoneUrl: showQr && online && cardSet && !game.tables ? cachedPhoneUrl(cardSet) : undefined,
     showQr: showQr && online, winners: r?.winners.length ?? 0,
     ended: game.status === 'finished', ...(game.status === 'finished' && game.wrapped ? { wrapped: game.wrapped } : {}), totalWinners: game.rounds.reduce((n, x) => n + x.winners.length, 0),
     ...extrasForScreen(game, cs, songs),
@@ -583,7 +608,7 @@ function quick<T>(p: Promise<T> | undefined, fallback: T): Promise<T> {
 /** Bingo Wrapped: the awards for a game ending now — only when it's on and the game is being played on phones. */
 async function wrappedAwards(g: Game): Promise<Wrapped | null> {
   const ex = useExtras.getState().extras;
-  const { code, phoneCards } = useGame.getState().live;
+  const { code, phoneCards, tables } = useGame.getState().live;
   if (!ex.wrapped || !code) return null;
   const backend = await liveBackend();
   const [undaubs, devices, names] = await Promise.all([
@@ -591,8 +616,10 @@ async function wrappedAwards(g: Game): Promise<Wrapped | null> {
     quick(backend?.playerDevices(code), {} as Record<number, string>),
     quick(backend?.playerNames(code), {} as Record<number, string>),
   ]);
+  // Table vs Table: each table is one player, whoever at it tapped.
+  const tableDevices = g.tables ? Object.fromEntries(tables.map((t) => [t.number, `table:${t.number}`])) : null;
   const awards = computeAwards({
-    ears: g.ears ?? [], undaubs, notYet: (g.notYet ?? []).map((x) => x.card), devices, names, phoneCards: phoneCards.length, off: ex.wrappedOff,
+    ears: g.ears ?? [], undaubs, notYet: (g.notYet ?? []).map((x) => x.card), devices: tableDevices ?? devices, names, phoneCards: phoneCards.length, off: ex.wrappedOff,
   });
   return awards.length ? { awards, at: Date.now() } : null;
 }

@@ -4,6 +4,7 @@ import type { CardSet, Game } from '../../core/types';
 import { getCardSet, listGames } from '../../db/repo';
 import { ClaimChecker } from '../components/ClaimChecker';
 import { PageHeader } from '../components/Field';
+import { gameCardSet } from '../../core/tables';
 
 export default function Check() {
   const [params] = useSearchParams();
@@ -19,7 +20,8 @@ export default function Check() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const game = games?.find((g) => g.id === gameId);
-  useEffect(() => { if (game) getCardSet(game.cardSetId).then((s) => setCardSet(s ?? null)); }, [game]);
+  // A Table vs Table game's cards are its tables' boards.
+  useEffect(() => { if (game) getCardSet(game.cardSetId).then((s) => setCardSet(s ? gameCardSet(s, game) : null)); }, [game]);
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-6">

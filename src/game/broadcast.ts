@@ -3,6 +3,8 @@ import type { Wrapped } from '../core/wrapped';
 export interface AudienceMessage {
   type: 'state';
   title: string;
+  /** Table vs Table: winners are tables (celebrations show the table's name). */
+  tables?: true;
   callNumber: number;
   total: number;
   phase: string;
