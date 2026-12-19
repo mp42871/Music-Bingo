@@ -158,3 +158,13 @@ describe('Bingo Wrapped', () => {
     ch.close();
   });
 });
+
+test('a table’s celebration shows the table’s name', async () => {
+  render(<Audience />);
+  const ch = new BroadcastChannel('music-bingo-audience');
+  await act(async () => { ch.postMessage(msg({ tables: true, celebrate: { card: 5123, name: 'Ear Worms', at: Date.now() } })); await new Promise((r) => setTimeout(r, 30)); });
+  const c = await screen.findByTestId('audience-celebration');
+  expect(c).toHaveTextContent('BINGO!Ear Worms');
+  expect(c).not.toHaveTextContent('Card #5123');
+  ch.close();
+});

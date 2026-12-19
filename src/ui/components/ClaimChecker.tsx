@@ -9,8 +9,10 @@ import { announceGameChange } from '../../game/store';
 import { CardGrid, cardNo } from './CardGrid';
 import { QrScanner } from './QrScanner';
 
-export function ClaimChecker({ game, cardSet, initial, marks, onGameChange, onRecord }: {
+export function ClaimChecker({ game, cardSet, initial, marks, onGameChange, onRecord, names }: {
   game: Game; cardSet: CardSet; initial?: number | null;
+  /** Table vs Table: each table's name by its number (fills in Winner name). */
+  names?: Record<number, string>;
   /** A phone claim's marked squares (null when the phone didn't send them); left out for a typed card. */
   marks?: number[] | null;
   onGameChange?: (g: Game) => void;
@@ -19,7 +21,7 @@ export function ClaimChecker({ game, cardSet, initial, marks, onGameChange, onRe
 }) {
   const [text, setText] = useState(initial ? String(initial) : '');
   const [num, setNum] = useState<number | null>(initial ?? null);
-  const [name, setName] = useState('');
+  const [name, setName] = useState(initial && names?.[initial] ? names[initial] : '');
   const [prize, setPrize] = useState('');
   const [saved, setSaved] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -37,7 +39,11 @@ export function ClaimChecker({ game, cardSet, initial, marks, onGameChange, onRe
   const claimMarks = num !== null && num === initial ? marks : undefined;
   const cmp = res && Array.isArray(claimMarks) ? compareMarks(res.card, res.result.marked, claimMarks) : null;
 
-  const submit = (v: string) => { const n = parseInt(v.replace(/\D/g, ''), 10); setNum(Number.isNaN(n) ? null : n); setSaved(false); };
+  const submit = (v: string) => {
+    const n = parseInt(v.replace(/\D/g, ''), 10);
+    setNum(Number.isNaN(n) ? null : n); setSaved(false);
+    if (names && !Number.isNaN(n)) setName(names[n] ?? '');
+  };
 
   const record = async () => {
     if (!res || !round) return;
@@ -101,7 +107,7 @@ export function ClaimChecker({ game, cardSet, initial, marks, onGameChange, onRe
                   ? <>Bingo on song {res.result.firstValidAtCall} of {played}</>
                   : <>Needs {missingCount(res.result.marked, res.masks)} more squares</>}
               </div>
-              <div className="mt-1 text-xs text-dim">{res.source === 'phone' ? 'Phone card' : 'Printed card'} {cardNo(num!)}</div>
+              <div className="mt-1 text-xs text-dim">{res.source === 'phone' ? (game.tables ? 'Table' : 'Phone card') : 'Printed card'} {cardNo(num!)}</div>
             </div>
             {res.result.valid && (
               <div className="panel grid gap-2 p-3">

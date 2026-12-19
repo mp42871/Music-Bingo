@@ -899,3 +899,66 @@ describe('Fastest Ear', () => {
     expect(await screen.findByText('Fastest Ear waits while the players’ screen shows the song.')).toBeInTheDocument();
   });
 });
+
+describe('Table vs Table', () => {
+  afterEach(async () => { (await import('../../live/config')).setLiveBackend(undefined); });
+
+  async function tableGame() {
+    const { createFakeBackend } = await import('../../live/fake');
+    const { setLiveBackend } = await import('../../live/config');
+    const fake = createFakeBackend();
+    setLiveBackend(fake);
+    const { set } = await setup([], { tables: { size: 6 } });
+    const chip = await screen.findByText(/Live: \d{4}/);
+    const code = chip.textContent!.match(/\d{4}/)![0];
+    let n = 0;
+    await act(async () => { n = await fake.startTable(code, 'Ear Worms', 'Sam', 'd1'); await fake.joinTable(code, n, 'Alex', 'd2'); });
+    return { fake, code, n, set };
+  }
+  /** Play the table's top row, so it has a line. */
+  async function playTopRow(set: Parameters<typeof import('../../core/tables').tableSet>[0], n: number) {
+    const { tableSet } = await import('../../core/tables');
+    const { findCard } = await import('../../core/claim');
+    const row = findCard(tableSet({ ...set, id: 'cs1' }, 6), n)!.card.cells.slice(0, 6).map((c) => (c.kind === 'song' ? c.songId : ''));
+    const g = useGame.getState().game!;
+    act(() => { useGame.setState({ game: { ...g, calls: row.map((songId, i) => ({ songId, at: i })) } }); });
+  }
+
+  test('the DJ screen counts tables and phones, and lists who’s at each', async () => {
+    await tableGame();
+    expect(await screen.findByText(/1 table · 2 phones/)).toBeInTheDocument();
+    const panel = await screen.findByTestId('tables-panel');
+    expect(panel).toHaveTextContent('Ear Worms');
+    expect(panel).toHaveTextContent('Sam, Alex');
+  });
+
+  test('a table’s BINGO reads with its name, and Record winner records it', async () => {
+    const { fake, code, n, set } = await tableGame();
+    await playTopRow(set, n);
+    await act(async () => { await fake.claimTable(code, n, 'd1'); });
+    const pop = await screen.findByRole('alert', { name: /BINGO claim/ });
+    expect(pop).toHaveTextContent(`BINGO!Ear Worms — table #${n}`);
+    expect(pop).toHaveTextContent(/VALID/);
+    await userEvent.click(within(pop).getByRole('button', { name: 'Record winner' }));
+    await waitFor(() => expect(useGame.getState().game!.rounds[0].winners).toEqual([expect.objectContaining({ cardNumber: n, name: 'Ear Worms' })]));
+  });
+
+  test('the winner tracker lists tables by name', async () => {
+    const { n, set } = await tableGame();
+    await playTopRow(set, n);
+    const tracker = await screen.findByTestId('winner-tracker');
+    expect(within(tracker).getByRole('heading', { name: 'Tables with bingo' })).toBeInTheDocument();
+    expect(await within(tracker).findByRole('button', { name: `Ear Worms (table #${n})` })).toBeInTheDocument();
+  });
+
+  test('Check card prefills the table’s name', async () => {
+    const { fake, code, n, set } = await tableGame();
+    await playTopRow(set, n);
+    await act(async () => { await fake.claimTable(code, n, 'd1'); });
+    const pop = await screen.findByRole('alert', { name: /BINGO claim/ });
+    await userEvent.click(within(pop).getByRole('button', { name: 'Check card' }));
+    const dlg = await screen.findByRole('dialog', { name: 'Check a card' });
+    expect(await within(dlg).findByLabelText('Winner name')).toHaveValue('Ear Worms');
+    expect(within(dlg).getByText(`Table #${n}`)).toBeInTheDocument();
+  });
+});

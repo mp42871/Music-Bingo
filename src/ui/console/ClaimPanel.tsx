@@ -1,11 +1,13 @@
 import { useGame } from '../../game/store';
 import { ClaimChecker } from '../components/ClaimChecker';
 
-export function ClaimPanel({ initial, marks, onClose }: {
+export function ClaimPanel({ initial, marks, onClose, names }: {
   initial: number | null;
   /** A phone claim's marks (null when it didn't send them); left out when the host types a number. */
   marks?: number[] | null;
   onClose(): void;
+  /** Table vs Table: each table's name by its number. */
+  names?: Record<number, string>;
 }) {
   const { game, cardSet } = useGame();
   return (
@@ -16,7 +18,7 @@ export function ClaimPanel({ initial, marks, onClose }: {
           <button type="button" className="btn" onClick={onClose}>Close</button>
         </div>
         {game && cardSet
-          ? <ClaimChecker game={game} cardSet={cardSet} initial={initial} marks={marks} onRecord={(w) => useGame.getState().recordWinner(w)} />
+          ? <ClaimChecker game={game} cardSet={cardSet} initial={initial} marks={marks} names={names} onRecord={(w) => useGame.getState().recordWinner(w)} />
           : <p className="text-deck-b">This game’s card set is missing.</p>}
       </div>
     </div>

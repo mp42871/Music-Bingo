@@ -50,7 +50,7 @@ export default function History() {
               <button type="button" onClick={() => setOpenId(g.id)}
                 className={`panel w-full p-3 text-left ${openId === g.id ? 'border-deck-b' : 'hover:border-dim'}`}>
                 <div className="font-semibold">{g.name}</div>
-                <div className="text-sm text-dim">{new Date(g.createdAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} · {g.calls.length} songs · {((n) => `${n} winner${n === 1 ? '' : 's'}`)(g.rounds.reduce((a, r) => a + r.winners.length, 0))}{g.status !== 'finished' ? ' · in progress' : ''}</div>
+                <div className="text-sm text-dim">{new Date(g.createdAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} · {g.calls.length} songs · {((n) => `${n} winner${n === 1 ? '' : 's'}`)(g.rounds.reduce((a, r) => a + r.winners.length, 0))}{g.tables ? ' · Table vs Table' : ''}{g.status !== 'finished' ? ' · in progress' : ''}</div>
               </button>
             </li>
           ))}
@@ -83,7 +83,9 @@ function GameDetail({ game, onDelete }: { game: Game; onDelete(): void }) {
               ? <p className="mt-1 text-sm text-dim">No winners recorded.</p>
               : (
                 <ul className="mt-1 text-sm">
-                  {r.winners.map((w) => <li key={w.cardNumber}><span className="font-mono text-ok">{cardNo(w.cardNumber)}</span> {w.name ?? ''}{w.prize ? ` — ${w.prize}` : ''} <span className="text-dim">(song {w.atCall})</span></li>)}
+                  {r.winners.map((w) => <li key={w.cardNumber}>{game.tables
+                    ? <><span className="font-semibold text-ok">{w.name ?? 'A table'}</span> <span className="text-dim">(table {cardNo(w.cardNumber)})</span></>
+                    : <><span className="font-mono text-ok">{cardNo(w.cardNumber)}</span> {w.name ?? ''}</>}{w.prize ? ` — ${w.prize}` : ''} <span className="text-dim">(song {w.atCall})</span></li>)}
                 </ul>
               )}
           </div>

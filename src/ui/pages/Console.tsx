@@ -21,6 +21,7 @@ import { RoundPlanEditor } from '../components/RoundPlanEditor';
 import { Transport } from '../console/Transport';
 import { BingoBar, WinnerTracker } from '../console/WinnerTracker';
 import { ClaimPanel } from '../console/ClaimPanel';
+import { TablesPanel } from '../console/TablesPanel';
 import { cardNo } from '../components/CardGrid';
 import { autoBackupOnClick } from '../../drive/backup';
 import { startTicker } from '../../game/ticker';
@@ -141,6 +142,9 @@ export default function Console() {
   const size = cardSet?.layout.size ?? 5;
   const masks = useMemo(() => (game ? roundMasks(game, size) : []), [game, size]);
   const phoneCards = g.live.phoneCards;
+  // Table vs Table: each table's name by its number.
+  const liveTables = g.live.tables;
+  const names = useMemo(() => (game?.tables ? Object.fromEntries(liveTables.map((t) => [t.number, t.name])) as Record<number, string> : undefined), [game?.tables, liveTables]);
   // Printed cards plus every phone card in play (live play tells us which numbers phones hold).
   const live = useMemo(() => {
     if (!game || !cardSet) return [];
@@ -190,7 +194,7 @@ export default function Console() {
         <button type="button" className="btn" onClick={() => window.open(`${window.location.pathname}#/audience`, 'mb-audience', 'width=1280,height=720')}>Open screen for players</button>
         {g.live.code && (
           <span className="chip border-ok text-ok" title="Phones join with this code">
-            Live: {g.live.code} · {g.live.players} phone{g.live.players === 1 ? '' : 's'}
+            Live: {g.live.code} · {game.tables && `${liveTables.length} table${liveTables.length === 1 ? '' : 's'} · `}{g.live.players} phone{g.live.players === 1 ? '' : 's'}
             <button type="button" className="ml-1 text-dim underline" onClick={() => { if (confirm('Stop live play? Phones can no longer join or call BINGO.')) void g.stopLive(); }}>Stop</button>
           </span>
         )}
@@ -221,12 +225,12 @@ export default function Console() {
             <div key={c.id} role="alert" aria-label="BINGO claim" className={`flex flex-wrap items-center gap-3 rounded-xl border-2 px-4 py-3 ${c.valid ? 'border-ok bg-ok/10' : 'border-deck-b bg-deck-b/10'}`}>
               <span className="font-display text-xl">BINGO!</span>
               <span className="flex-1">
-                {`${c.name || 'A player'} · card ${cardNo(c.cardNumber)} — `}
+                {names ? `${c.name || names[c.cardNumber] || 'A table'} — table ${cardNo(c.cardNumber)} — ` : `${c.name || 'A player'} · card ${cardNo(c.cardNumber)} — `}
                 <strong className={c.valid ? 'text-ok' : 'text-deck-b'}>{c.valid ? 'VALID ✓' : 'NOT YET'}</strong>
                 <span className="text-dim">{c.valid ? ` (on song ${c.atCall})` : c.missing !== null ? ` (needs ${c.missing} more)` : ' (card not found)'}</span>
               </span>
               <button type="button" className="btn text-sm" onClick={() => openCheck(c.cardNumber, c.marks ?? null)}>Check card</button>
-              {c.valid && <button type="button" className="btn btn-a text-sm" onClick={async () => { await g.recordWinner({ cardNumber: c.cardNumber, name: c.name || undefined, atCall: c.atCall !== null ? absoluteCall(game, c.atCall) : game.calls.length }); g.dismissClaim(c.id); }}>Record winner</button>}
+              {c.valid && <button type="button" className="btn btn-a text-sm" onClick={async () => { await g.recordWinner({ cardNumber: c.cardNumber, name: c.name || names?.[c.cardNumber] || undefined, atCall: c.atCall !== null ? absoluteCall(game, c.atCall) : game.calls.length }); g.dismissClaim(c.id); }}>Record winner</button>}
               <button type="button" className="btn text-sm" aria-label="Dismiss claim" onClick={() => g.dismissClaim(c.id)}>✕</button>
             </div>
           ))}
@@ -249,7 +253,7 @@ export default function Console() {
         </div>
       )}
 
-      <BingoBar live={live} recorded={recorded} onPhone={phoneCards} onCheck={(n) => openCheck(n)} />
+      <BingoBar live={live} recorded={recorded} onPhone={phoneCards} onCheck={(n) => openCheck(n)} names={names} />
       <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-5 lg:mt-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
         <div className="flex flex-col gap-5">
           <div className="panel flex flex-wrap items-center gap-3 px-4 py-3" data-testid="round-bar">
@@ -343,8 +347,9 @@ export default function Console() {
             onRestore={(id) => ctrl.insert(id, upcoming.length)} onReplayCalled={(id) => ctrl.jumpTo(id)} />
         </div>
         <div className="flex flex-col gap-5">
-          <WinnerTracker live={live} recorded={recorded} onPhone={phoneCards} onCheck={(n) => openCheck(n)} inPlay={game.inPlay} />
-          <GamePlan printed={cardSet?.cards.map((c) => c.number) ?? []} inPlay={game.inPlay} firstBingoAt={game.firstBingoAt}
+          <WinnerTracker live={live} recorded={recorded} onPhone={phoneCards} onCheck={(n) => openCheck(n)} inPlay={game.inPlay} names={names} />
+          {game.tables && <TablesPanel tables={liveTables} />}
+          <GamePlan tables={!!game.tables} printed={cardSet?.cards.map((c) => c.number) ?? []} inPlay={game.inPlay} firstBingoAt={game.firstBingoAt}
             plan={g.plan} callsSoFar={played.length} onSave={(p) => void g.setPlan(p)} />
           <div className="panel p-4">
             <div className="mb-2 flex items-center justify-between gap-2">
@@ -392,13 +397,13 @@ export default function Console() {
       {showJoin && (
         <JoinQr onClose={() => setShowJoin(false)}
           live={g.live.code ? { code: g.live.code, joinUrl: g.live.joinUrl!, site: g.live.typed ? g.live.site : '' } : null}
-          phoneUrl={g.cardSet ? phoneUrl(setPhoneDef(g.cardSet)) : null} />
+          phoneUrl={g.cardSet && !game.tables ? phoneUrl(setPhoneDef(g.cardSet)) : null} />
       )}
       {prep && cardSet && (
         <OfflinePrepDialog set={cardSet} onLinked={() => { void g.reloadFileLinks(); void loadFiles(); }} onClose={() => { setPrep(false); void g.reloadFileLinks(); void loadFiles(); }} />
       )}
       {showRemote && <RemoteDialog onClose={() => setShowRemote(false)} />}
-      {checking !== null && <ClaimPanel initial={checking.card === 'open' ? null : checking.card} marks={checking.marks} onClose={() => setChecking(null)} />}
+      {checking !== null && <ClaimPanel initial={checking.card === 'open' ? null : checking.card} marks={checking.marks} names={names} onClose={() => setChecking(null)} />}
     </main>
   );
 }

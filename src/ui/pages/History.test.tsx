@@ -27,3 +27,11 @@ test('a game without awards shows no Bingo Wrapped section', async () => {
   expect(await screen.findByRole('heading', { name: 'Friday' })).toBeInTheDocument();
   expect(screen.queryByTestId('history-wrapped')).not.toBeInTheDocument();
 });
+
+test('table games show tables as winners', async () => {
+  await repo.saveGame(game({ tables: { size: 7 }, rounds: [{ patternId: 'line', winners: [{ cardNumber: 5123, name: 'Ear Worms', atCall: 9 }], startCall: 0, endCall: 9 }] }));
+  render(<MemoryRouter initialEntries={['/history?game=g1']}><History /></MemoryRouter>);
+  const winner = await screen.findByText('Ear Worms');
+  expect(winner.closest('li')).toHaveTextContent('Ear Worms (table #5123)');
+  expect(screen.getByRole('button', { name: /Friday/ })).toHaveTextContent('Table vs Table');
+});

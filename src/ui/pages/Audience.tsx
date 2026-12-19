@@ -154,7 +154,7 @@ export default function Audience() {
         )}
       </FitToWindow>
       {m?.ear && <EarBanner e={m.ear} />}
-      {m?.celebrate && <Celebration c={m.celebrate} />}
+      {m?.celebrate && <Celebration c={m.celebrate} tables={!!m.tables} />}
       {m?.tieBreak && <TieBreak t={m.tieBreak} />}
       <style>{'@keyframes eq { from { height: .6rem } to { height: 7rem } }'}</style>
     </main>
@@ -182,7 +182,7 @@ function EarBanner({ e }: { e: NonNullable<AudienceMessage['ear']> }) {
 }
 
 /** Confetti and the winner's card for a few seconds (Game extras → Celebrate winners). */
-function Celebration({ c }: { c: NonNullable<AudienceMessage['celebrate']> }) {
+function Celebration({ c, tables }: { c: NonNullable<AudienceMessage['celebrate']>; tables?: boolean }) {
   const [shown, setShown] = useState(Date.now() - c.at < 15_000);
   useEffect(() => {
     if (Date.now() - c.at >= 15_000) { setShown(false); return; }
@@ -204,7 +204,9 @@ function Celebration({ c }: { c: NonNullable<AudienceMessage['celebrate']> }) {
       ))}
       <div className="relative text-center">
         <div className="font-display text-[10rem] leading-none text-peak" style={{ textShadow: '0 0 40px currentColor' }}>BINGO!</div>
-        <div className="mt-4 text-6xl font-bold">Card {String(c.card).padStart(4, '0').replace(/^/, '#')}{c.name ? ` — ${c.name}` : ''}</div>
+        <div className="mt-4 text-6xl font-bold">{tables
+          ? c.name ?? `Table #${c.card}`
+          : <>Card {String(c.card).padStart(4, '0').replace(/^/, '#')}{c.name ? ` — ${c.name}` : ''}</>}</div>
         {c.prize && <div className="mt-4 text-4xl text-ok">wins {c.prize}</div>}
       </div>
       <style>{'@keyframes confetti { from { transform: translateY(-10vh) rotate(0) } to { transform: translateY(110vh) rotate(var(--spin)) } }'}</style>
