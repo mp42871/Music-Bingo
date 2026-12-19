@@ -98,7 +98,8 @@ begin
   if exists (select 1 from live_claims where code = p_code and card_number = p_card and created_at > now() - interval '10 seconds') then return 'ok'; end if;
   if (select count(*) from live_claims where code = p_code and created_at > now() - interval '1 minute') >= 60 then return 'ok'; end if;
   insert into live_claims (code, card_number, name, marks) values (p_code, p_card, left(nullif(p_name, ''), 40),
-    (select array_agg(distinct m order by m) from unnest(p_marks) m where m between 0 and 48));
+    case when p_marks is null then null
+      else coalesce((select array_agg(distinct m order by m) from unnest(p_marks) m where m between 0 and 48), '{}') end);
   return 'ok';
 end $fn$;
 revoke all on function claim_bingo(text, int, text, text, int[]) from public;

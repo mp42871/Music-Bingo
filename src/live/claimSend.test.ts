@@ -10,6 +10,14 @@ test('uses claim_bingo with the marks', async () => {
   expect(rpc).toHaveBeenCalledWith('claim_bingo', { p_code: '1234', p_card: 5001, p_name: 'Jordan', p_device: 'd1', p_marks: [0, 6, 12] });
 });
 
+test('no marks to send goes as null, and no squares marked goes as an empty list', async () => {
+  const rpc = vi.fn(async (): Promise<Res> => ({ data: 'ok', error: null }));
+  await sendClaim(rpc, { ...args, marks: undefined });
+  expect(rpc).toHaveBeenLastCalledWith('claim_bingo', expect.objectContaining({ p_marks: null }));
+  await sendClaim(rpc, { ...args, marks: [] });
+  expect(rpc).toHaveBeenLastCalledWith('claim_bingo', expect.objectContaining({ p_marks: [] }));
+});
+
 test('falls back to claim_card when claim_bingo is missing (an older live-play setup)', async () => {
   const rpc = vi.fn(async (fn: string): Promise<Res> => (fn === 'claim_bingo'
     ? { data: null, error: { code: 'PGRST202', message: 'Could not find the function public.claim_bingo' } }

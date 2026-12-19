@@ -25,7 +25,7 @@ type Rpc = (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: un
  */
 export async function sendClaim(rpc: Rpc, a: { code: string; card: number; name: string; device: string; marks?: number[] }): Promise<unknown> {
   const base = { p_code: a.code, p_card: a.card, p_name: a.name, p_device: a.device };
-  let res = await rpc('claim_bingo', { ...base, p_marks: a.marks ?? [] });
+  let res = await rpc('claim_bingo', { ...base, p_marks: a.marks ?? null });
   if (res.error && (res.error.code === 'PGRST202' || /claim_bingo/.test(res.error.message))) res = await rpc('claim_card', base);
   if (res.error) throw res.error;
   return res.data;
