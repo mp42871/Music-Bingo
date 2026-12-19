@@ -9,6 +9,7 @@ import { phoneUrl } from '../core/phone';
 import { setPhoneDef } from './phoneLink';
 import { useEar } from './earState';
 import type { EarRecord } from '../core/ear';
+import { computeAwards, type Wrapped } from '../core/wrapped';
 import { createSpotifyPort } from './spotifyPort';
 import { DEFAULT_STYLE } from '../core/style';
 import type { Card, CardSet, ClipSettings, Game, PlannedRound, Round, Song } from '../core/types';
@@ -381,10 +382,14 @@ export const useGame = create<GameStore>((set, get) => ({
     await saveSafe(next);
   },
   async finish() {
+    const first = get().game;
+    if (!first) return;
+    // Bingo Wrapped: work out the awards while live play is still open (a quick read; the game ends right after).
+    const wrapped = await wrappedAwards(first);
     const g = get().game;
-    if (!g) return;
+    if (!g || g.id !== first.id) return;
     const rounds = g.rounds.map((r, i) => (i === g.rounds.length - 1 && r.endCall === undefined ? { ...r, endCall: g.calls.length } : r));
-    const next = { ...g, rounds, status: 'finished' as const, callOrder: get().ctrl?.fullOrder() ?? g.callOrder };
+    const next = { ...g, rounds, status: 'finished' as const, callOrder: get().ctrl?.fullOrder() ?? g.callOrder, ...(wrapped ? { wrapped } : {}) };
     set({ game: next });
     await saveSafe(next);
     // Game extras: tonight's playlist, saved to the host's Spotify and offered to guests.
@@ -395,10 +400,12 @@ export const useGame = create<GameStore>((set, get) => ({
         set({ game: done });
         broadcast();
         await saveSafe(done);
-        const code = get().live.code;
-        if (code) await (await liveBackend())?.setExtra(code, { ...liveExtra(), takeHome: url }).catch(() => {});
       }
     }
+    // Phones see the awards and tonight's playlist on their Game over screen.
+    const code = get().live.code;
+    const ended = get().game;
+    if (code && ended?.id === first.id && (ended.wrapped || ended.takeHomeUrl)) await (await liveBackend())?.setExtra(code, liveExtra()).catch(() => {});
     await get().stopLive();
   },
   async goLive() {
@@ -543,7 +550,8 @@ function broadcast() {
   const style = { ...DEFAULT_STYLE, ...cardSet?.style };
   const msg: AudienceMessage = {
     type: 'state', title: style.title || game.name,
-    callNumber: liveCalls(game).length + (cs.phase === 'manual' && cs.currentId && !liveCalls(game).some((c) => c.songId === cs.currentId) ? 1 : 0),
+    // At Game over: every song in the game, not only those since the last clear-card round.
+    callNumber: game.status === 'finished' ? game.calls.length : liveCalls(game).length + (cs.phase === 'manual' && cs.currentId && !liveCalls(game).some((c) => c.songId === cs.currentId) ? 1 : 0),
     total: game.callOrder.length,
     phase: cs.phase, gapRemainingMs: cs.gapRemainingMs, clipElapsedMs: cs.clipElapsedMs, clipMs: game.settings.clipSec * 1000,
     pattern: r ? patternName(r.patternId) : '', round: game.rounds.length, ...(r?.clear ? { fresh: true } : {}),
@@ -552,7 +560,7 @@ function broadcast() {
     // Offline play is paper cards only: no phone QR or join details while this computer is offline.
     phoneUrl: showQr && online && cardSet ? cachedPhoneUrl(cardSet) : undefined,
     showQr: showQr && online, winners: r?.winners.length ?? 0,
-    ended: game.status === 'finished', totalWinners: game.rounds.reduce((n, x) => n + x.winners.length, 0),
+    ended: game.status === 'finished', ...(game.status === 'finished' && game.wrapped ? { wrapped: game.wrapped } : {}), totalWinners: game.rounds.reduce((n, x) => n + x.winners.length, 0),
     ...extrasForScreen(game, cs, songs),
     live: online && useGame.getState().live.code ? { code: useGame.getState().live.code!, joinUrl: useGame.getState().live.joinUrl!, site: useGame.getState().live.typed ? useGame.getState().live.site : '' } : undefined,
   };
@@ -561,6 +569,33 @@ function broadcast() {
 }
 
 export function rebroadcast() { broadcast(); }
+
+let wrappedWaitMs = 5000;
+/** Tests wait less for live play that doesn't answer. */
+export function setWrappedWaitMs(ms: number) { wrappedWaitMs = ms; }
+
+/** A live-play read for Bingo Wrapped: if it fails or takes too long, carry on without it. */
+function quick<T>(p: Promise<T> | undefined, fallback: T): Promise<T> {
+  if (!p) return Promise.resolve(fallback);
+  return Promise.race([p.catch(() => fallback), new Promise<T>((r) => setTimeout(() => r(fallback), wrappedWaitMs))]);
+}
+
+/** Bingo Wrapped: the awards for a game ending now — only when it's on and the game is being played on phones. */
+async function wrappedAwards(g: Game): Promise<Wrapped | null> {
+  const ex = useExtras.getState().extras;
+  const { code, phoneCards } = useGame.getState().live;
+  if (!ex.wrapped || !code) return null;
+  const backend = await liveBackend();
+  const [undaubs, devices, names] = await Promise.all([
+    quick(backend?.undaubs(code), [] as { card: number; device: string }[]),
+    quick(backend?.playerDevices(code), {} as Record<number, string>),
+    quick(backend?.playerNames(code), {} as Record<number, string>),
+  ]);
+  const awards = computeAwards({
+    ears: g.ears ?? [], undaubs, notYet: (g.notYet ?? []).map((x) => x.card), devices, names, phoneCards: phoneCards.length, off: ex.wrappedOff,
+  });
+  return awards.length ? { awards, at: Date.now() } : null;
+}
 
 /** Game extras for phones in live play (each only when the host turned it on). */
 export function liveExtra(): LiveExtra {
@@ -594,6 +629,7 @@ export function liveExtra(): LiveExtra {
     out.ear = {}; // Bingo Wrapped: phones report their taps, but show no times
   }
   if (game.takeHomeUrl) out.takeHome = game.takeHomeUrl;
+  if (game.wrapped?.awards.length) out.wrapped = game.wrapped.awards;
   return out;
 }
 

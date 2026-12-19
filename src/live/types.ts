@@ -1,6 +1,7 @@
 import type { PhoneDef } from '../core/phone';
 import type { RemoteLink, RemoteMsg } from './remote';
 import type { RaceDaub } from '../core/ear';
+import type { Award } from '../core/wrapped';
 
 export interface LiveGame { code: string; title: string; def: PhoneDef; status: 'open' | 'closed'; extra?: LiveExtra }
 
@@ -18,6 +19,8 @@ export interface LiveExtra {
   /** The round being played (always sent): its number, pattern name, and whether the cards started clear. */
   /** The round: its number and pattern, `fresh` in a clear-card round, and `cleared`, the latest round that cleared the cards. */
   round?: { n: number; name: string; fresh?: true; cleared?: number };
+  /** Bingo Wrapped: the awards, at Game over. */
+  wrapped?: Award[];
 }
 export interface LiveClaim {
   id: string; code: string; cardNumber: number; name: string; at: number;

@@ -1,3 +1,5 @@
+import type { Wrapped } from '../core/wrapped';
+
 export interface AudienceMessage {
   type: 'state';
   title: string;
@@ -37,6 +39,8 @@ export interface AudienceMessage {
   hints?: string[];
   /** Game extras: the latest Fastest Ear winner (a new `at` shows the banner). */
   ear?: { name: string; ms: number; at: number };
+  /** Bingo Wrapped: the awards, shown as slides when the game ends (timed from `at`). */
+  wrapped?: Wrapped;
 }
 
 const NAME = 'music-bingo-audience';
