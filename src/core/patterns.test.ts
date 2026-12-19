@@ -22,3 +22,24 @@ test('every listed pattern produces masks for every size', () => {
     m.forEach((mask) => mask.forEach((i) => expect(i >= 0 && i < s * s).toBe(true)));
   }
 });
+
+test('patterns scale to 6×6 and 7×7', () => {
+  const lines7 = masksFor('line', 7);
+  expect(lines7).toHaveLength(16);
+  for (const m of lines7) expect(m).toHaveLength(7);
+  expect(masksFor('fourCorners', 7)).toEqual([[0, 6, 42, 48]]);
+  expect(masksFor('blackout', 6)[0]).toHaveLength(36);
+  const big = masksFor('largeDiamond', 7)[0];
+  expect(big).toContain(3);
+  expect(big).toContain(45);
+  expect(big).not.toContain(24);
+});
+
+test('4×4 and 5×5 diamonds and plus signs are unchanged', () => {
+  expect(masksFor('largeDiamond', 4)).toEqual([[1, 2, 4, 7, 8, 11, 13, 14]]);
+  expect(masksFor('plus', 4)).toEqual([[1, 4, 5, 6, 7, 9, 13]]);
+  expect(masksFor('smallDiamond', 4)).toEqual([[5, 6, 9, 10]]);
+  expect(masksFor('largeDiamond', 5)).toEqual([[2, 6, 8, 10, 14, 16, 18, 22]]);
+  expect(masksFor('plus', 5)).toEqual([[2, 7, 10, 11, 12, 13, 14, 17, 22]]);
+  expect(masksFor('smallDiamond', 5)).toEqual([[7, 11, 12, 13, 17]]);
+});

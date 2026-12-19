@@ -1,4 +1,4 @@
-import type { PlannedRound } from '../../core/types';
+import type { CardSize, PlannedRound } from '../../core/types';
 import { PATTERNS } from '../../core/patterns';
 import { PatternPicker } from './PatternPicker';
 
@@ -7,7 +7,7 @@ import { PatternPicker } from './PatternPicker';
  * whether players keep their marks or start a fresh card.
  */
 export function RoundPlanEditor({ plan, onChange, size, from }: {
-  plan: PlannedRound[]; onChange(p: PlannedRound[]): void; size: 3 | 4 | 5; from: number;
+  plan: PlannedRound[]; onChange(p: PlannedRound[]): void; size: CardSize; from: number;
 }) {
   const set = (i: number, entry: PlannedRound) => onChange(plan.map((p, j) => (j === i ? entry : p)));
   const entry = (patternId: string, customMask: number[] | undefined, clear: boolean): PlannedRound =>

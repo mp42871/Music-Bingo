@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { CardGrid } from './CardGrid';
+import { CardGrid, fitSize } from './CardGrid';
 import { generateCard } from '../../core/cards';
 import { DEFAULT_STYLE } from '../../core/style';
 import { catPool, CATS, layout } from '../../test/fixtures';
@@ -76,4 +76,11 @@ describe('shrinkToFit', () => {
     shrinkToFit(root); // running again starts from the planned size, not the shrunk one
     expect(span.style.fontSize).toBe('2.62cqmin');
   });
+});
+
+test('fitSize works for 6 and 7 columns', () => {
+  const at = (n: number) => fitSize('Song', n);
+  expect(at(6)).toMatch(/^\d+(\.\d+)?cqmin$/);
+  expect(at(7)).toMatch(/^\d+(\.\d+)?cqmin$/);
+  expect(parseFloat(at(7))).toBeLessThan(parseFloat(at(5)));
 });

@@ -12,7 +12,7 @@ import type { EarRecord } from '../core/ear';
 import { computeAwards, type Wrapped } from '../core/wrapped';
 import { createSpotifyPort } from './spotifyPort';
 import { DEFAULT_STYLE } from '../core/style';
-import type { Card, CardSet, ClipSettings, Game, PlannedRound, Round, Song } from '../core/types';
+import type { Card, CardSet, CardSize, ClipSettings, Game, PlannedRound, Round, Song } from '../core/types';
 import { liveCalls, nextPlanned, planned, segmentStart, withPlanned } from '../core/rounds';
 import { mulberry32, randomSeed, shuffle } from '../core/rng';
 import { planOrder } from '../core/plan';
@@ -536,7 +536,7 @@ function makeController(game: Game, songs: Map<string, Song>): GameController {
   }, Date.now, Math.random, liveCalls(game).map((c) => c.songId), game.status === 'finished' ? undefined : game.resumeAt);
 }
 
-export function roundMasks(g: Game, size: 3 | 4 | 5) {
+export function roundMasks(g: Game, size: CardSize) {
   const r = currentRound(g);
   return r ? masksFor(r.patternId, size, r.customMask) : masksFor('line', size);
 }

@@ -21,8 +21,10 @@ export interface Pool {
 }
 export type HeaderMode = 'categories' | 'theme' | 'letters';
 export type CellContent = 'title' | 'artist' | 'both' | 'artistBingo';
+/** Cards are 3×3 to 5×5; Table vs Table boards are 6×6 or 7×7. */
+export type CardSize = 3 | 4 | 5 | 6 | 7;
 export interface CardLayout {
-  size: 3 | 4 | 5; freeCenter: boolean; freeText: string;
+  size: CardSize; freeCenter: boolean; freeText: string;
   headerMode: HeaderMode; columnCategories: string[];
   /** Theme category; empty = the whole playlist. */
   themeCategory?: string;
@@ -111,6 +113,8 @@ export interface Game {
   notYet?: { id: string; card: number }[];
   /** Bingo Wrapped: the awards made when the game ended. */
   wrapped?: Wrapped;
+  /** Table vs Table: phones play in teams, one shared board of this size per table (no paper cards). */
+  tables?: { size: 6 | 7 };
 }
 export interface ResumePoint { songId: string; positionMs: number; clipElapsedMs: number; clipStartMs: number }
 export interface AudioFile {

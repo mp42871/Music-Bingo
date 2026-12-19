@@ -1,7 +1,8 @@
 import { masksFor } from '../../core/patterns';
+import type { CardSize } from '../../core/types';
 
 /** Shows a pattern's shape; for 'custom', lets the host click cells to draw it. */
-export function PatternPicker({ size, patternId, mask, onMask }: { size: 3 | 4 | 5; patternId: string; mask?: number[]; onMask?: (m: number[]) => void }) {
+export function PatternPicker({ size, patternId, mask, onMask }: { size: CardSize; patternId: string; mask?: number[]; onMask?: (m: number[]) => void }) {
   const custom = patternId === 'custom';
   const shown = new Set(custom ? mask ?? [] : masksFor(patternId, size)[0]);
   const many = !custom && masksFor(patternId, size).length > 1;

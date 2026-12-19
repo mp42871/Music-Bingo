@@ -1,4 +1,4 @@
-import type { PatternDef } from './types';
+import type { CardSize, PatternDef } from './types';
 
 export const PATTERNS: PatternDef[] = [
   { id: 'line', name: 'Single line' },
@@ -45,7 +45,7 @@ function diamond(size: number, edgeOnly: boolean, radius: number): number[] {
 }
 
 /** A card wins if ALL indices of ANY returned mask are marked. */
-export function masksFor(patternId: string, size: 3 | 4 | 5, customMask?: number[]): number[][] {
+export function masksFor(patternId: string, size: CardSize, customMask?: number[]): number[][] {
   const n = size;
   const last = n - 1;
   const mid = Math.floor(n / 2);
@@ -79,7 +79,7 @@ export function masksFor(patternId: string, size: 3 | 4 | 5, customMask?: number
     case 'smallDiamond':
       return [diamond(n, false, 1)];
     case 'largeDiamond':
-      return [diamond(n, true, n === 3 ? 1 : 2)];
+      return [diamond(n, true, n === 3 ? 1 : n === 7 ? 3 : 2)];
     case 'blackout':
       return [all];
     case 'custom': {

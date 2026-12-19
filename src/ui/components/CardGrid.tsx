@@ -21,7 +21,7 @@ function cellText(cell: Cell, layout: CardLayout, songs: Map<string, Song>): { m
 
 /** Pick a font size (container units) that fits text into a cell without breaking words. */
 export function fitSize(text: string, size: number, sub = false, display = false): string {
-  const base = { 3: 5.4, 4: 4.2, 5: 3.4 }[size as 3 | 4 | 5];
+  const base = { 3: 5.4, 4: 4.2, 5: 3.4, 6: 2.9, 7: 2.5 }[size as 3 | 4 | 5 | 6 | 7];
   const len = text.length;
   const scale = len <= 10 ? 1.15 : len <= 18 ? 1 : len <= 28 ? 0.86 : len <= 40 ? 0.74 : 0.62;
   const cellW = (92 - (size - 1)) / size;
@@ -85,7 +85,7 @@ export function CardGrid({ card, layout, songsById, style, marked, highlightMask
   } as CSSProperties;
   const corners = new Set([0, n - 1, n * (n - 1), n * n - 1]);
   const hl = new Set(highlightMask ?? []);
-  const headSize = { 3: 5, 4: 4, 5: 3.3 }[n];
+  const headSize = { 3: 5, 4: 4, 5: 3.3, 6: 2.8, 7: 2.4 }[n];
 
   const headers: string[] =
     layout.headerMode === 'letters' ? [...(layout.letters || 'BINGO').padEnd(n, ' ').slice(0, n)]

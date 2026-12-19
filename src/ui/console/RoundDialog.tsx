@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { PATTERNS } from '../../core/patterns';
-import type { PlannedRound } from '../../core/types';
+import type { CardSize, PlannedRound } from '../../core/types';
 import { PatternPicker } from '../components/PatternPicker';
 
 export function RoundDialog({ round, size, initial, onStart, onFinish, onClose }: {
-  round: number; size: 3 | 4 | 5;
+  round: number; size: CardSize;
   /** The next planned round, if there is one: the dialog starts on it. */
   initial?: PlannedRound;
   onStart(patternId: string, mask?: number[], clear?: boolean): void; onFinish(): void; onClose(): void;
