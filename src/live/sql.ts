@@ -81,6 +81,190 @@ grant execute on function race_step(text, int, text) to authenticated;
 grant execute on function daub_card(text, int, int, int, text, boolean, text) to anon, authenticated;
 `;
 
+/** Table vs Table: named tables of phones sharing one board each (also applied on its own to the built-in project). Safe to run again. */
+export const TABLES_SQL = `
+-- Table vs Table: phones sit at named tables; each table shares one board (a phone card number 5000–9999).
+create table if not exists live_tables (
+  code text not null references live_games(code) on delete cascade,
+  card_number int not null check (card_number between 5000 and 9999),
+  name text not null check (char_length(name) between 1 and 40),
+  created_at timestamptz not null default now(),
+  primary key (code, card_number)
+);
+create unique index if not exists live_tables_name on live_tables (code, lower(name));
+-- Each phone is at one table at a time (stored as a fingerprint of the phone's private id).
+create table if not exists live_table_members (
+  code text not null references live_games(code) on delete cascade,
+  device text not null,
+  card_number int not null,
+  name text check (char_length(name) <= 40),
+  joined_at timestamptz not null default now(),
+  primary key (code, device)
+);
+create index if not exists live_table_members_table on live_table_members (code, card_number);
+-- A table's marked squares. "board" ("<code>-<table>") lets a phone hear about its own table only.
+create table if not exists live_marks (
+  code text not null references live_games(code) on delete cascade,
+  card_number int not null,
+  cell int not null check (cell between 0 and 48),
+  is_on boolean not null,
+  device text,
+  at timestamptz not null default now(),
+  board text not null,
+  primary key (code, card_number, cell)
+);
+-- Marks are reported like daubs (the table is the player); "phone" keeps the per-phone limit.
+alter table live_daubs add column if not exists phone text;
+create index if not exists live_daubs_phone on live_daubs (code, phone, created_at);
+
+revoke insert, update, delete on public.live_tables from anon, authenticated;
+revoke insert, update, delete on public.live_table_members from anon, authenticated;
+revoke insert, update, delete on public.live_marks from anon, authenticated;
+grant select on public.live_tables to anon, authenticated;
+grant select on public.live_table_members to anon, authenticated;
+grant select on public.live_marks to anon, authenticated;
+alter table live_tables enable row level security;
+alter table live_table_members enable row level security;
+alter table live_marks enable row level security;
+drop policy if exists "read tables" on live_tables;
+drop policy if exists "read table members" on live_table_members;
+drop policy if exists "read marks" on live_marks;
+create policy "read tables" on live_tables for select using (true);
+create policy "read table members" on live_table_members for select using (true);
+create policy "read marks" on live_marks for select using (true);
+
+-- A phone starts a table and sits at it: the table's number, or 'closed', 'not_tables', 'bad_name',
+-- 'name_taken' (names are unique ignoring capitals) or 'too_many_tables' (100 in a game).
+create or replace function start_table(p_code text, p_table text, p_name text, p_device text) returns text
+language plpgsql security definer set search_path = public as $fn$
+declare
+  d text := md5(p_device);
+  t text := btrim(regexp_replace(coalesce(p_table, ''), '\\s+', ' ', 'g'));
+  n int;
+begin
+  if not exists (select 1 from live_games where code = p_code and status = 'open') then return 'closed'; end if;
+  if not exists (select 1 from live_games where code = p_code and def ? 'tables') then return 'not_tables'; end if;
+  if char_length(t) < 1 or char_length(t) > 40 then return 'bad_name'; end if;
+  if exists (select 1 from live_tables where code = p_code and lower(name) = lower(t)) then return 'name_taken'; end if;
+  if (select count(*) from live_tables where code = p_code) >= 100 then return 'too_many_tables'; end if;
+  select x into n from generate_series(5000, 9999) x
+    where not exists (select 1 from live_tables where code = p_code and card_number = x) order by random() limit 1;
+  insert into live_tables (code, card_number, name) values (p_code, n, t);
+  delete from live_table_members where code = p_code and device = d;
+  insert into live_table_members (code, device, card_number, name) values (p_code, d, n, left(nullif(btrim(coalesce(p_name, '')), ''), 40));
+  return n::text;
+exception when unique_violation then return 'name_taken';
+end $fn$;
+
+-- A phone sits at a table (leaving any other): 'ok', 'closed', 'no_table' or 'table_full' (6 phones).
+create or replace function join_table(p_code text, p_table int, p_name text, p_device text) returns text
+language plpgsql security definer set search_path = public as $fn$
+declare
+  d text := md5(p_device);
+  nm text := left(nullif(btrim(coalesce(p_name, '')), ''), 40);
+begin
+  if not exists (select 1 from live_games where code = p_code and status = 'open') then return 'closed'; end if;
+  perform 1 from live_tables where code = p_code and card_number = p_table for update;
+  if not found then return 'no_table'; end if;
+  if exists (select 1 from live_table_members where code = p_code and device = d and card_number = p_table) then
+    update live_table_members set name = nm where code = p_code and device = d;
+    return 'ok';
+  end if;
+  if (select count(*) from live_table_members where code = p_code and card_number = p_table) >= 6 then return 'table_full'; end if;
+  delete from live_table_members where code = p_code and device = d;
+  insert into live_table_members (code, device, card_number, name) values (p_code, d, p_table, nm);
+  return 'ok';
+end $fn$;
+
+-- A phone leaves its table (the table stays, so it can be joined again).
+create or replace function leave_table(p_code text, p_device text) returns void
+language sql security definer set search_path = public as $fn$
+  delete from live_table_members where code = p_code and device = md5(p_device);
+$fn$;
+
+-- A phone at the table marks or unmarks a square for everyone there: 'ok', 'closed', 'not_joined' or 'slow'
+-- (120 a minute from one phone). Also kept as a daub, with the table as the player, for Fastest Ear and Bingo Wrapped.
+create or replace function mark_table(p_code text, p_table int, p_cell int, p_on boolean, p_song int, p_artist text, p_device text) returns text
+language plpgsql security definer set search_path = public as $fn$
+declare
+  d text := md5(p_device);
+  r record;
+begin
+  if not exists (select 1 from live_games where code = p_code and status = 'open') then return 'closed'; end if;
+  if not exists (select 1 from live_table_members where code = p_code and device = d and card_number = p_table) then return 'not_joined'; end if;
+  if p_cell is null or p_cell < 0 or p_cell > 48 then return 'ok'; end if;
+  if (select count(*) from live_daubs where code = p_code and phone = d and created_at > now() - interval '1 minute') >= 120 then return 'slow'; end if;
+  insert into live_marks (code, card_number, cell, is_on, device, board) values (p_code, p_table, p_cell, coalesce(p_on, false), d, p_code || '-' || p_table)
+    on conflict (code, card_number, cell) do update set is_on = excluded.is_on, device = excluded.device, at = now();
+  select song, started_at, paused_at, paused_ms into r from live_races where code = p_code and ended_at is null limit 1;
+  insert into live_daubs (code, card_number, cell, song, artist, is_on, device, phone, race, race_ms)
+  values (p_code, p_table, p_cell, p_song, left(p_artist, 200), coalesce(p_on, false), 'table:' || p_table, d, r.song,
+    case when r.song is null then null
+      else greatest(0, (extract(epoch from coalesce(r.paused_at, now()) - r.started_at) * 1000)::int - r.paused_ms) end);
+  return 'ok';
+end $fn$;
+
+-- Clear card: a phone at the table clears the board for everyone there.
+create or replace function clear_table(p_code text, p_table int, p_device text) returns text
+language plpgsql security definer set search_path = public as $fn$
+begin
+  if not exists (select 1 from live_games where code = p_code and status = 'open') then return 'closed'; end if;
+  if not exists (select 1 from live_table_members where code = p_code and device = md5(p_device) and card_number = p_table) then return 'not_joined'; end if;
+  update live_marks set is_on = false, device = md5(p_device), at = now() where code = p_code and card_number = p_table and is_on;
+  return 'ok';
+end $fn$;
+
+-- BINGO from any phone at the table, with the table's name and saved board. Same limits as claim_bingo.
+create or replace function claim_table(p_code text, p_table int, p_device text) returns text
+language plpgsql security definer set search_path = public as $fn$
+begin
+  if not exists (select 1 from live_games where code = p_code and status = 'open') then return 'closed'; end if;
+  if not exists (select 1 from live_table_members where code = p_code and device = md5(p_device) and card_number = p_table) then return 'not_joined'; end if;
+  if exists (select 1 from live_claims where code = p_code and card_number = p_table and created_at > now() - interval '10 seconds') then return 'ok'; end if;
+  if (select count(*) from live_claims where code = p_code and created_at > now() - interval '1 minute') >= 60 then return 'ok'; end if;
+  insert into live_claims (code, card_number, name, marks) values (p_code, p_table,
+    (select name from live_tables where code = p_code and card_number = p_table),
+    coalesce((select array_agg(cell order by cell) from live_marks where code = p_code and card_number = p_table and is_on), '{}'));
+  return 'ok';
+end $fn$;
+
+-- The host clears every table's board (a "Clear cards" round): 'ok' or 'not_host'.
+create or replace function clear_marks(p_code text) returns text
+language plpgsql security definer set search_path = public as $fn$
+begin
+  if not exists (select 1 from live_games where code = p_code and host = auth.uid()) then return 'not_host'; end if;
+  delete from live_marks where code = p_code;
+  return 'ok';
+end $fn$;
+
+revoke all on function start_table(text, text, text, text) from public;
+revoke all on function join_table(text, int, text, text) from public;
+revoke all on function leave_table(text, text) from public;
+revoke all on function mark_table(text, int, int, boolean, int, text, text) from public;
+revoke all on function clear_table(text, int, text) from public;
+revoke all on function claim_table(text, int, text) from public;
+revoke all on function clear_marks(text) from public;
+grant execute on function start_table(text, text, text, text) to anon, authenticated;
+grant execute on function join_table(text, int, text, text) to anon, authenticated;
+grant execute on function leave_table(text, text) to anon, authenticated;
+grant execute on function mark_table(text, int, int, boolean, int, text, text) to anon, authenticated;
+grant execute on function clear_table(text, int, text) to anon, authenticated;
+grant execute on function claim_table(text, int, text) to anon, authenticated;
+grant execute on function clear_marks(text) to authenticated;
+
+do $$ begin
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'live_tables') then
+    alter publication supabase_realtime add table live_tables;
+  end if;
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'live_table_members') then
+    alter publication supabase_realtime add table live_table_members;
+  end if;
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'live_marks') then
+    alter publication supabase_realtime add table live_marks;
+  end if;
+end $$;
+`;
+
 /** One-time setup script the host pastes into Supabase → SQL Editor. Safe to run again. */
 /** BINGO claims carry the phone's marks (also applied on its own to the built-in project). Safe to run again. */
 export const CLAIM_MARKS_SQL = `
@@ -257,4 +441,4 @@ do $$ begin
     alter publication supabase_realtime add table live_claims;
   end if;
 end $$;
-` + FASTEST_EAR_SQL + CLAIM_MARKS_SQL;
+` + FASTEST_EAR_SQL + CLAIM_MARKS_SQL + TABLES_SQL;

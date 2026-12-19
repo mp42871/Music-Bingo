@@ -42,3 +42,21 @@ test('claims can carry the phone’s marks, through their own function', () => {
   expect(SETUP_SQL).toContain("coalesce((select array_agg(distinct m order by m) from unnest(p_marks) m where m between 0 and 48), '{}')");
   expect(SETUP_SQL).toContain('where m between 0 and 48');
 });
+
+test('Table vs Table: phones change boards only through checking functions, with limits', () => {
+  for (const t of ['live_tables', 'live_table_members', 'live_marks']) {
+    expect(SETUP_SQL).toContain(`create table if not exists ${t}`);
+    expect(SETUP_SQL).toContain(`revoke insert, update, delete on public.${t} from anon, authenticated`);
+    expect(SETUP_SQL).toContain(`tablename = '${t}'`); // realtime
+  }
+  expect(SETUP_SQL).toContain('create unique index if not exists live_tables_name on live_tables (code, lower(name))');
+  expect(SETUP_SQL).toContain("btrim(regexp_replace(coalesce(p_table, ''), '\\s+', ' ', 'g'))");
+  expect(SETUP_SQL).toMatch(/>= 100 then return 'too_many_tables'/);
+  expect(SETUP_SQL).toMatch(/>= 6 then return 'table_full'/);
+  expect(SETUP_SQL).toMatch(/>= 120 then return 'slow'/);
+  expect(SETUP_SQL).toContain("'table:' || p_table");
+  for (const fn of ['start_table(text, text, text, text)', 'join_table(text, int, text, text)', 'leave_table(text, text)',
+    'mark_table(text, int, int, boolean, int, text, text)', 'clear_table(text, int, text)', 'claim_table(text, int, text)'])
+    expect(SETUP_SQL).toContain(`grant execute on function ${fn} to anon, authenticated`);
+  expect(SETUP_SQL).toContain('grant execute on function clear_marks(text) to authenticated');
+});
