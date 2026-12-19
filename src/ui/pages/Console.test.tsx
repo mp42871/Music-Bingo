@@ -204,7 +204,8 @@ test('Change edits the rounds to come', async () => {
   await userEvent.click(within(dlg).getByRole('button', { name: 'Remove round 3' }));
   await userEvent.click(within(dlg).getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(useGame.getState().game!.roundPlan).toEqual([{ patternId: 'line' }, { patternId: 'x' }]));
-  expect(screen.queryByRole('dialog', { name: 'Rounds to come' })).toBeNull();
+  // The dialog closes once the plan is saved.
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Rounds to come' })).toBeNull());
   expect(within(roundBar()).getByText('Next: Letter X · keep marks')).toBeInTheDocument();
 });
 
