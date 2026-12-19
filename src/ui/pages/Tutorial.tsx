@@ -116,7 +116,7 @@ export default function Tutorial() {
     },
     {
       id: 'start', title: 'Start the game', done: n.games > 0,
-      body: <Todo text="On Play, under **Start a game**, choose your card set and the first pattern (Single line is a good first round), then **Open the DJ console**. Press **Open screen for players** and put that window on the TV or projector." link={['/', 'Go to Play']} help="start-game" />,
+      body: <Todo text="On Play, under **Start a game**, choose your card set and plan your rounds (Single line is a good first round — add more with **Add a round**), then **Open the DJ console**. Press **Open screen for players** and put that window on the TV or projector." link={['/', 'Go to Play']} help="start-game" />,
     },
     {
       id: 'run', title: 'Run it and check winners', done: p.ticked.includes('run'), manual: true,
@@ -124,7 +124,7 @@ export default function Tutorial() {
 1. Press **Play** (or \`Space\`). Each clip plays, then a short break, then the next song.${path === 'yourself' ? ' Play each song in your music app and press **Played** when the countdown ends.' : ''}
 2. Players mark the songs they hear. **Cards with bingo** lists winning card numbers before anyone shouts.
 3. When someone shouts, press **Check a card**, type their card number (or scan its QR), and **Record winner**.
-4. **End round** to move to the next pattern with the same cards, and **End game** when you’re done.
+4. When a round has a winner, **Start round 2** goes straight to the next planned round (or **End round** to pick one), and **End game** when you’re done.
 5. Away from the computer? Press **📱 Remote** and scan the code to run the music and check cards from your phone.
 
 [DJ screen help](?t=dj-screen) · [Phone remote](?t=remote) · [Keyboard shortcuts](?t=shortcuts) · [Checking cards](?t=check)

@@ -14,11 +14,11 @@ New hosts can open **Help → Start the tutorial** in the app for a guided first
 - **Printing.** Six styles (Neon club, Retro vinyl, Clean minimal, Cassette, Festival, Holiday), custom colors, ink saver, your logo, and 1, 2, 4 or 6 cards per page on Letter or A4. Every card has a number and a QR code. You can also print a host call sheet and a QR poster for phone cards.
 - **Winner forecast.** Shows roughly when the first bingo will happen and how many people will win at once. You can also aim the call order so the first bingo lands between, say, songs 12 and 20.
 - **DJ console.** Play, pause, seek, ±10 seconds, next, previous, replay the last song, volume, mute, and a talk-over button that lowers the music while you speak. You can change clip length, break length and start point mid-game, and drag the queue to reorder it. Keyboard shortcuts are listed on screen.
-- **Rounds.** Keep the same cards for one line, then two lines, then a full card. There are 11 built-in patterns, plus a custom pattern you draw yourself.
+- **Rounds.** Plan the game's rounds up front (say one line, then four corners, then a full card) and start the next one in one tap once a round has a winner. Each round keeps everyone's marks or clears the cards for a fresh start, and the plan can be changed mid-game. There are 11 built-in patterns, plus a custom pattern you draw yourself.
 - **Live winner tracker.** Shows which card numbers have bingo right now, before anyone shouts.
 - **Claim check.** Type or scan the card number to get a VALID or NOT YET result, including which song completed the bingo. You can record winners and prizes.
 - **Players' screen.** A second window to put on a TV or projector. It shows the song count, a countdown, the current pattern, an optional reveal of each song, and the phone-card QR code.
-- **Phone cards (live play).** Players scan a QR code or type a game code, get a card (or enter their paper card's number), tap to daub and press BINGO — the claim appears on the DJ screen already checked. Built in, no setup; you can use your own Supabase project instead.
+- **Phone cards (live play).** Players scan a QR code or type a game code, get a card (or enter their paper card's number), tap to daub and press BINGO — the claim appears on the DJ screen already checked, and **Check card** shows the squares they marked against the songs played (✓ / ✗ / ○). BINGO can be pressed again after 10 seconds. Built in, no setup; you can use your own Supabase project instead (re-run its setup script after updates).
 - **Phone remote.** Press **📱 Remote** on the DJ screen and scan the code: your phone plays, pauses, skips, seeks 10 s, changes the volume, mutes, talks over, gives hints, and checks and records winning cards while the DJ screen keeps playing the music. Needs internet on both.
 - **Optional extras.** Winner confetti and fanfare, prizes per round, recently played songs, a tie-breaker draw, info and easy mode on phones, Fastest Ear races on phones (the quickest daub of each song shown between songs), and a "tonight's playlist" QR at the end. All off until turned on in Settings.
 - **App themes.** 17 looks for the app and players' screen, including one per decade.
@@ -83,5 +83,5 @@ npm run build   # production build in dist/
 
 1. **Playlists:** make a playlist and tag songs with categories. You need at least 5 per column for 5×5 cards; 15 or more gives more variety.
 2. **Cards:** pick a layout and style, check the forecast, then **Make cards & print**. In the print dialog, turn on "Background graphics" and set margins to "None".
-3. **Play:** choose the card set and first pattern, then open the DJ console. Use **Open screen for players** for the TV.
+3. **Play:** choose the card set and plan the rounds, then open the DJ console. Use **Open screen for players** for the TV.
 4. When someone shouts, use **Check a card** and enter their card number — or check it from your phone with **📱 Remote**.

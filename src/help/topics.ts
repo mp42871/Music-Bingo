@@ -268,7 +268,7 @@ A card set used by an unfinished game can’t be deleted; finish or clear the ga
     body: `
 On [Play](/), under **Start a game**:
 - **Game name** and **Card set**.
-- **First round pattern** — Single line, Two lines, Four corners, Letters X / T / L, Plus sign, Picture frame, Small or Large diamond, Blackout (full card), or a **Custom pattern** you draw.
+- **Rounds** — plan the whole game up front. Each round has a pattern: Single line, Two lines, Four corners, Letters X / T / L, Plus sign, Picture frame, Small or Large diamond, Blackout (full card), or a **Custom pattern** you draw. From round 2, choose **Keep marks** or **Clear cards** (see [Rounds and patterns](?t=rounds)). **Add a round** adds another; ✕ removes one. The next game starts with the same plan.
 - **Aim for the first bingo around song …** — arranges the order so the first card completes around that song (optional).
 - **Clip and break settings** — clip length, break between songs, where each clip starts (**Random spot**, **Fixed time** or **Song start**), fades, **Music source**, **Play next song automatically**, and **Hide song titles on my screen until revealed**. Save your usual choice in Settings → **Game defaults**.
 
@@ -302,6 +302,7 @@ Walk the room and still run the game: your phone becomes a remote for the DJ scr
 3. Use **previous / back 10 s / play-pause / forward 10 s / next**, **Replay last song**, **Talk over**, **Give a hint**, **volume − / +** and **Mute**. For songs you play yourself, play-pause becomes **Played**.
 4. **Check a card**: type the card number and press **Check**. The music pauses, and the phone shows **VALID ✓** with the song that completed it, or **NOT YET** with how many more it needs. Type a name and press **Record winner**.
 5. BINGO calls from phones show on the remote too, each with a **Check** button.
+6. Once a round has a winner and another round is planned, **Start round 2: …** starts it from the phone.
 
 The DJ screen stays in charge: keep it open — the music plays there and it does every check. Both the computer and the phone need the internet. You can use more than one phone. **New link** switches off every phone using the old code, and the link stops working when the game ends.
 
@@ -332,11 +333,19 @@ Optional extras add confetti for winners, prizes, recently played songs and a ti
   {
     id: 'rounds', group: 'Running a game', title: 'Rounds and patterns',
     body: `
-Keep the same cards for several rounds — one line, then two lines, then a full card.
+Play several rounds in one game — say a single line, then four corners, then a full card — and go straight from one to the next.
 
-Press **End round**, pick the next pattern, and start the next round; songs already played stay marked. **End game** finishes the night and saves it to [History](/history).
+**Plan the rounds** when you start the game (see [Starting a game](?t=start-game)). From round 2, each round either:
+- **Keep marks** — everyone keeps their cards and marks, and the music carries on; songs already played still count.
+- **Clear cards** — everyone starts a fresh card. Phones clear their marks by themselves; tell paper players to start a new card (or clear theirs). Every song can play again, in a new order, and only songs from this round count. The music pauses — press Play to start the round.
 
-Each round has its own winners. A **Custom pattern** lets you draw any shape on the grid.
+On the DJ screen the round bar shows **Round 1 of 3 · Single line** and **Next: Four corners · clear cards**. **Change** edits the rounds still to come (pattern, keep or clear, add and remove). To change the round being played, use **End round**.
+
+Once a round has a winner, a big **Start round 2: Four corners** button appears — one tap and round 2 begins. With no more rounds planned, the bar offers **End game** (finishes the night and saves it to [History](/history)) and **Add a round**.
+
+**End round** still works any time: its dialog starts on the next planned round, and you can pick another pattern and **Keep marks** or **Clear cards**.
+
+Each round has its own winners. Song numbers on the DJ screen, the remote and the players’ screen count from the start of the latest clear-card round.
 `,
   },
   {
@@ -386,7 +395,12 @@ On a valid card, add their name (optional) and press **Record winner**. Recorded
 
 The [Check](/check) page does the same for any game, without the DJ screen — handy on a second device.
 
-Phone players press BINGO themselves: the claim appears on the DJ screen already checked, with **Check card** and **Record winner** buttons.
+Phone players press BINGO themselves: the claim appears on the DJ screen already checked, with **Check card** and **Record winner** buttons. **Check card** on a phone claim also shows what the player marked against what has played:
+- **✓** marked and played;
+- **✗** marked but not played;
+- **○** played but not marked.
+
+A line under the card counts them, e.g. “Marked 6 · 1 not played · 2 missed”. A phone on an older version (or your own live-play server before you re-run its setup script) doesn’t send its marks, and the check says so.
 `,
   },
 
@@ -398,7 +412,9 @@ Players can play on their phones — alongside printed cards or instead of them.
 
 1. Players scan the QR code on the players’ screen (or the **Phone QR** on the DJ screen, or the printed **Phone QR poster**), or go to this site → **Join a game** and type the game code.
 2. They get a random card or type the number of their paper card, and can add their first name.
-3. They tap squares to daub, and press **BINGO** — the claim pops up on your DJ screen already checked.
+3. They tap squares to daub, and press **BINGO** — the claim pops up on your DJ screen already checked, along with the squares they marked. Pressed it too soon? **BINGO** works again after 10 seconds.
+
+Phones show the round above the card (“Round 2 · Four corners”). When a **Clear cards** round starts, every phone clears its marks and says so.
 
 Phones keep working through short connection drops, follow you to the next game automatically, and show **Game over** at the end.
 
@@ -412,7 +428,7 @@ Limits: one phone per card, up to 8 cards per phone and 300 players per game. Li
     body: `
 Live play uses a shared free service built in to the site. If you’d rather use your own, create a free Supabase project and follow **Settings → Live play (phones) → Advanced: use your own Supabase project**: run the setup script, turn on **Anonymous sign-ins**, paste the project URL and publishable key, then **Test connection**.
 
-When an update adds live-play features (such as [Fastest Ear](?t=extras)), copy the setup script again and run it in your project — it’s safe to run more than once.
+When an update adds live-play features (such as [Fastest Ear](?t=extras), or the marks sent with each BINGO), copy the setup script again and run it in your project — it’s safe to run more than once.
 
 Never paste a “secret” or “service_role” key — only the publishable (anon) key.
 `,
