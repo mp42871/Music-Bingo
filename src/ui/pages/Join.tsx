@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { awardNames } from '../../core/wrapped';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { joinBackendFor } from '../../live/config';
@@ -12,7 +12,7 @@ let pollMs = 6000;
 export function setJoinPollMs(ms: number) { pollMs = ms; }
 
 const CARRY = 'mb.join.carry';
-interface Saved { name: string; cards: { number: number; marks: number[]; history: number[] }[]; active: number }
+interface Saved { name: string; cards: { number: number; marks: number[]; history: number[] }[]; active: number; /** Table vs Table: this phone's table. */ table?: number }
 const read = <T,>(k: string): T | null => { try { return JSON.parse(localStorage.getItem(k) ?? 'null') as T; } catch { return null; } };
 const write = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
 
@@ -24,6 +24,8 @@ async function carryInto(backend: LiveBackend, game: LiveGame): Promise<{ kept: 
   const carry = read<{ to: string; name: string; numbers: number[]; set?: string }>(CARRY);
   if (!carry || carry.to !== game.code || read<Saved>(`mb.join.${game.code}`)?.cards?.length) return null;
   localStorage.removeItem(CARRY);
+  // Table vs Table: phones pick a table, not cards — keep just the name.
+  if (game.def.tables) { write(`mb.join.${game.code}`, { name: carry.name, cards: [], active: 0 } satisfies Saved); return null; }
   const printed = new Set((game.def.printed ?? []).map(([n]) => n));
   const kept: number[] = [], dropped: number[] = [];
   for (const n of carry.numbers) {
@@ -36,6 +38,7 @@ async function carryInto(backend: LiveBackend, game: LiveGame): Promise<{ kept: 
   return { kept, dropped };
 }
 import { PlayerCards } from '../components/PlayerCards';
+import { TablePlay, tableApi } from '../components/TablePlay';
 import { JoinAnother } from '../components/JoinAnother';
 
 export default function Join() {
@@ -50,6 +53,8 @@ export default function Join() {
   const [offline, setOffline] = useState(false);
   const [extra, setExtra] = useState<LiveExtra | undefined>(undefined);
   const p = params.get('p');
+  // Table vs Table: what this phone does at a table (made once per game, so the board isn't re-followed every render).
+  const tables = useMemo(() => (backend && code ? tableApi(backend, code, deviceId()) : null), [backend, code]);
 
   useEffect(() => { void joinBackendFor(params.get('p')).then(setBackend); }, [params]);
   useEffect(() => {
@@ -122,7 +127,8 @@ export default function Join() {
         <p className="mt-1">The host ended “{game.title}”. Thanks for playing!</p>
         {(() => {
           // Bingo Wrapped: an award this phone's cards won.
-          const mine = new Set((read<Saved>(`mb.join.${code}`)?.cards ?? []).map((c) => c.number));
+          const me = read<Saved>(`mb.join.${code}`);
+          const mine = new Set([...(me?.cards ?? []).map((c) => c.number), ...(me?.table !== undefined ? [me.table] : [])]);
           const won = (extra?.wrapped ?? []).filter((a) => a.cards.some((n) => mine.has(n)));
           return won.length > 0 && <p data-testid="phone-you-won" className="mt-2 text-xl font-bold text-deck-a">{won.map((a) => a.emoji).join(' ')} You won {won.map((a) => a.title).join(' and ')}!</p>;
         })()}
@@ -158,7 +164,7 @@ export default function Join() {
         <h1 className="font-display text-xl">{game.title}</h1>
         <span className="chip text-xs">Game {code}</span>
       </div>
-      {offline && <p role="status" className="rounded-lg border border-peak/50 bg-peak/10 px-3 py-2">Connection lost — reconnecting… Your cards are safe; keep daubing.</p>}
+      {offline && <p role="status" className="rounded-lg border border-peak/50 bg-peak/10 px-3 py-2">{game.def.tables ? 'Connection lost — reconnecting… Your table’s board is saved; taps need the connection.' : 'Connection lost — reconnecting… Your cards are safe; keep daubing.'}</p>}
       {carried && (
         <p role="status" className="rounded-lg border border-ok/40 bg-ok/10 px-3 py-2">
           <strong>New game: {game.title}.</strong>{' '}
@@ -166,13 +172,13 @@ export default function Join() {
           {carried.dropped.length ? ` Card ${carried.dropped.map((n) => `#${String(n).padStart(4, '0')}`).join(', ')} isn’t in this game — pick a card.` : ''}
         </p>
       )}
-      <PlayerCards key={code} def={game.def} extra={extra} storageKey={`mb.join.${code}`} live={{
+      {game.def.tables ? <TablePlay key={code} def={game.def} extra={extra} storageKey={`mb.join.${code}`} api={tables!} /> : <PlayerCards key={code} def={game.def} extra={extra} storageKey={`mb.join.${code}`} live={{
         taken: () => backend!.takenNumbers(code),
         join: (n, name) => backend!.join(code, n, name, deviceId()),
         leave: (n) => backend!.leave(code, n, deviceId()),
         claim: (n, name, marks) => backend!.claim(code, n, name, deviceId(), marks),
         daub: (n, cell, what, on) => void backend!.daub(code, n, cell, what, on, deviceId()).catch(() => {}),
-      }} />
+      }} />}
     </main>
   );
 }

@@ -412,3 +412,12 @@ describe('rounds and BINGO', () => {
     } finally { vi.useRealTimers(); }
   });
 });
+
+test('a Table vs Table game asks phones to start or pick a table', async () => {
+  const { tableSet } = await import('../../core/tables');
+  const set = generateCardSet(catPool(), layout(), { seed: 4, count: 3, startNumber: 1 }).set;
+  const tcode = await fake.publish('Team Night', { ...liveDef(tableSet({ ...set, style: undefined }, 7)), tables: true });
+  open(`/join/${tcode}`);
+  expect(await screen.findByRole('button', { name: 'Start a table' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Give me a random card' })).toBeNull();
+});

@@ -84,6 +84,7 @@ const DEVICE_ONLY: Record<string, string> = {
   'live/types.ts': 'a private id for this phone or computer in live play',
   'ui/pages/Join.tsx': 'a player’s own phone: which game they joined',
   'ui/components/PlayerCards.tsx': 'a player’s own phone: their cards and daubs',
+  'ui/components/TablePlay.tsx': 'a player’s own phone: their table and taps',
   'app/registerUpdates.ts': 'when this tab last updated itself',
   'app/restore.ts': 'the one-time “restored” message across the restart',
 };
