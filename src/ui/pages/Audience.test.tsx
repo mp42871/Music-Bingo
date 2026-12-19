@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import Audience from './Audience';
 import type { AudienceMessage } from '../../game/broadcast';
 
@@ -111,4 +111,50 @@ test('a keep-marks round says nothing about the card', async () => {
   expect(await screen.findByText(/Playing for/)).toHaveTextContent('Round 2 · Playing for: Four corners');
   expect(screen.getByText(/Playing for/)).not.toHaveTextContent('fresh');
   ch.close();
+});
+
+describe('Bingo Wrapped', () => {
+  const awards = [
+    { id: 'ear' as const, emoji: '⚡', title: 'Fastest Ear', names: ['Jordan', 'Sam'], cards: [5001, 5002], detail: '2.4 s average over 7 songs' },
+    { id: 'trigger' as const, emoji: '🚨', title: 'Trigger-Happy', names: ['Alex'], cards: [5003], detail: 'Called BINGO too soon 4 times' },
+  ];
+  async function show(at: number, list = awards) {
+    render(<Audience />);
+    const ch = new BroadcastChannel('music-bingo-audience');
+    await act(async () => { ch.postMessage(msg({ ended: true, phase: 'idle', wrapped: { at, awards: list } })); await new Promise((r) => setTimeout(r, 30)); });
+    return ch;
+  }
+
+  test('Game over starts with the Bingo Wrapped slides', async () => {
+    const ch = await show(Date.now());
+    expect(await screen.findByTestId('audience-wrapped')).toHaveTextContent('Bingo Wrapped');
+    expect(screen.queryByTestId('audience-game-over')).not.toBeInTheDocument();
+    ch.close();
+  });
+
+  test('a reload picks the slides up where they were', async () => {
+    let ch = await show(Date.now() - 4500);
+    const slide = await screen.findByTestId('audience-wrapped');
+    expect(slide).toHaveTextContent('Fastest Ear');
+    expect(slide).toHaveTextContent('Jordan & Sam');
+    expect(slide).toHaveTextContent('2.4 s average over 7 songs');
+    ch.close();
+    cleanup();
+    ch = await show(Date.now() - 10500);
+    expect(await screen.findByTestId('audience-wrapped')).toHaveTextContent('Trigger-Happy');
+    ch.close();
+  });
+
+  test('after the slides, the usual Game over', async () => {
+    const ch = await show(Date.now() - 16100);
+    expect(await screen.findByTestId('audience-game-over')).toBeInTheDocument();
+    expect(screen.queryByTestId('audience-wrapped')).not.toBeInTheDocument();
+    ch.close();
+  });
+
+  test('no awards, straight to Game over', async () => {
+    const ch = await show(Date.now(), []);
+    expect(await screen.findByTestId('audience-game-over')).toBeInTheDocument();
+    ch.close();
+  });
 });

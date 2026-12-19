@@ -4,6 +4,7 @@ import { QR } from '../components/QR';
 import { formatTime } from '../../core/io';
 import { MAX_PHONE_URL } from '../components/JoinQr';
 import { badgeText } from '../../core/ear';
+import { WrappedSlides, wrappedLeft } from '../components/WrappedSlides';
 
 /** Width the players' screen is laid out at; it is then scaled to fill any window without scrolling. */
 const DESIGN_WIDTH = 1280;
@@ -48,7 +49,9 @@ export default function Audience() {
   }, []);
 
   // Count down here between the console's updates, so the clock keeps moving even if they come slowly.
-  const ticking = m?.phase === 'playing' || m?.phase === 'gap';
+  // Bingo Wrapped slides are timed from when the awards were made, so a reload picks up where they were.
+  const slides = !!m?.ended && !!m.wrapped && wrappedLeft(m.wrapped, now) > 0;
+  const ticking = m?.phase === 'playing' || m?.phase === 'gap' || slides;
   useEffect(() => {
     if (!ticking) return;
     const t = setInterval(() => setNow(Date.now()), 250);
@@ -68,6 +71,8 @@ export default function Audience() {
           <div className="font-display text-6xl"><span className="text-deck-a glow-a">Music</span> <span className="text-deck-b glow-b">Bingo</span></div>
           <p className="mt-4 text-xl text-dim">Waiting for the DJ…</p>
         </div>
+      ) : slides && m.wrapped ? (
+        <WrappedSlides wrapped={m.wrapped} now={now} />
       ) : m.ended ? (
         <div data-testid="audience-game-over" className="relative flex flex-col items-center gap-6">
           <div className="font-display text-[6rem] leading-none md:text-[9rem]"><span className="text-deck-a glow-a">Game</span> <span className="text-deck-b glow-b">over!</span></div>
