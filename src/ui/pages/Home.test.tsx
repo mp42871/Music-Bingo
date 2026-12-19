@@ -105,3 +105,52 @@ test('a custom first round keeps its squares', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Open the DJ console' }));
   await waitFor(async () => expect((await repo.listGames())[0]?.rounds[0]).toMatchObject({ patternId: 'custom', customMask: [0] }));
 });
+
+describe('How people play', () => {
+  afterEach(async () => { const { useNet } = await import('../../app/online'); useNet.setState({ online: true }); });
+
+  test('Cards is the default and starts a normal game', async () => {
+    await withCardSet();
+    render(<MemoryRouter><Home /></MemoryRouter>);
+    const how = await screen.findByRole('group', { name: 'How people play' });
+    expect(within(how).getByRole('radio', { name: /Cards/ })).toBeChecked();
+    expect(screen.queryByRole('group', { name: 'Board size' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Open the DJ console' }));
+    await waitFor(async () => expect(await repo.listGames()).toHaveLength(1));
+    expect((await repo.listGames())[0].tables).toBeUndefined();
+  });
+
+  test('Table vs Table with 7×7 starts a table game', async () => {
+    await withCardSet();
+    render(<MemoryRouter><Home /></MemoryRouter>);
+    const how = await screen.findByRole('group', { name: 'How people play' });
+    await userEvent.click(within(how).getByRole('radio', { name: /Table vs Table/ }));
+    await userEvent.click(within(screen.getByRole('group', { name: 'Board size' })).getByRole('radio', { name: '7×7' }));
+    expect(screen.queryByText(/paper cards are handed out/)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Open the DJ console' }));
+    await waitFor(async () => expect((await repo.listGames())[0]?.tables).toEqual({ size: 7 }));
+  });
+
+  test('a board size the card set can’t fill is disabled, with a note', async () => {
+    const { generateCardSet } = await import('../../core/cards');
+    const { flatPool, layout } = await import('../../test/fixtures');
+    await repo.saveCardSet({ ...generateCardSet(flatPool(40), layout({ headerMode: 'theme', columnCategories: [] }), { seed: 2, count: 5, startNumber: 1 }).set, id: 'cs', name: 'Small' });
+    render(<MemoryRouter><Home /></MemoryRouter>);
+    await userEvent.click(within(await screen.findByRole('group', { name: 'How people play' })).getByRole('radio', { name: /Table vs Table/ }));
+    const size = screen.getByRole('group', { name: 'Board size' });
+    expect(within(size).getByRole('radio', { name: '7×7' })).toBeDisabled();
+    expect(within(size).getByRole('radio', { name: '6×6' })).toBeEnabled();
+    expect(within(size).getByRole('radio', { name: '6×6' })).toBeChecked();
+    expect(screen.getByText('7×7 needs 48 songs — this card set has 40.')).toBeInTheDocument();
+  });
+
+  test('Table vs Table is off while offline', async () => {
+    const { useNet } = await import('../../app/online');
+    useNet.setState({ online: false });
+    await withCardSet();
+    render(<MemoryRouter><Home /></MemoryRouter>);
+    const how = await screen.findByRole('group', { name: 'How people play' });
+    expect(within(how).getByRole('radio', { name: /Table vs Table/ })).toBeDisabled();
+    expect(screen.getByText('Table vs Table needs the internet — phones play over live play.')).toBeInTheDocument();
+  });
+});

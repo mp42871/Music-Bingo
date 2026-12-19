@@ -21,6 +21,7 @@ import { Readiness } from '../components/Readiness';
 import { QuickGame } from '../components/QuickGame';
 import { listAudio } from '../../db/audio';
 import { useOnline } from '../../app/online';
+import { TABLE_SIZES, tableSizeProblem } from '../../core/tables';
 
 const ONE_ROUND: PlannedRound[] = [{ patternId: 'line' }];
 const PATTERN_IDS = new Set(PATTERNS.map((p) => p.id));
@@ -52,6 +53,8 @@ export default function Home() {
   const online = useOnline();
   const [liveSongs, setLiveSongs] = useState<Song[] | undefined>();
   const [prep, setPrep] = useState(false);
+  const [how, setHow] = useState<'cards' | 'tables'>('cards');
+  const [boardSize, setBoardSize] = useState<6 | 7>(6);
 
   useEffect(() => {
     listCardSets().then((s) => { setSets(s); if (s[0]) setSetId(s[0].id); });
@@ -70,7 +73,12 @@ export default function Home() {
     setFileIds(new Set(fs.map((f) => f.id)));
   };
   const songCount = set?.songs?.length ?? 0;
-  const size = set?.layout.size ?? 5;
+  // Table vs Table: phones in teams on 6×6 or 7×7 boards (live play, so online only).
+  const sizeProblems = Object.fromEntries(TABLE_SIZES.map((n) => [n, set ? tableSizeProblem(set, n) : null])) as Record<6 | 7, string | null>;
+  const fits = TABLE_SIZES.filter((n) => !sizeProblems[n]);
+  const tablesOn = how === 'tables' && online;
+  const tableSize: 6 | 7 | null = sizeProblems[boardSize] ? fits[0] ?? null : boardSize;
+  const size = tablesOn && tableSize ? tableSize : set?.layout.size ?? 5;
 
   const start = () => {
     if (!set?.songs) return;
@@ -83,6 +91,7 @@ export default function Home() {
       id: uid(), name, createdAt: Date.now(), pool, cardSetId: set.id, settings: clip, callOrder: order, calls: [],
       rounds: [{ patternId: first.patternId, customMask: first.patternId === 'custom' ? first.customMask ?? [] : undefined, winners: [], startCall: 0 }],
       roundPlan: rounds, status: 'setup',
+      ...(tablesOn && tableSize ? { tables: { size: tableSize } } : {}),
       ...(tune && aim > 0 ? { firstBingoAt: aim } : {}),
     };
     // The next game starts with the same plan.
@@ -166,6 +175,28 @@ export default function Home() {
               </Field>
             </div>
             <fieldset className="grid max-w-2xl gap-2">
+              <legend className="label mb-1">How people play</legend>
+              <div className="flex flex-wrap gap-x-6 gap-y-2">
+                <label className="flex items-start gap-2"><input type="radio" name="how" className="mt-1" checked={!tablesOn} onChange={() => setHow('cards')} />
+                  <span><strong>Cards</strong> <span className="text-sm text-dim">— paper cards and phones</span></span></label>
+                <label className="flex items-start gap-2"><input type="radio" name="how" className="mt-1" checked={tablesOn} disabled={!online} onChange={() => setHow('tables')} />
+                  <span><strong>Table vs Table</strong> <span className="text-sm text-dim">— phones in teams of up to 6, one shared board per table</span></span></label>
+              </div>
+              {!online && <span className="text-xs text-dim">Table vs Table needs the internet — phones play over live play.</span>}
+              {tablesOn && (
+                <fieldset className="mt-1 grid gap-1">
+                  <legend className="label mb-1">Board size</legend>
+                  <div className="flex flex-wrap gap-4">
+                    {TABLE_SIZES.map((n) => (
+                      <label key={n} className="flex items-center gap-2"><input type="radio" name="board" checked={tableSize === n} disabled={!!sizeProblems[n]} onChange={() => setBoardSize(n)} />{`${n}×${n}`}</label>
+                    ))}
+                  </div>
+                  {TABLE_SIZES.map((n) => sizeProblems[n] && <span key={n} className="text-xs text-dim">{sizeProblems[n]}</span>)}
+                  <span className="text-xs text-dim">Every table shares one board drawn from the whole playlist. No paper cards — phones join with the QR code.</span>
+                </fieldset>
+              )}
+            </fieldset>
+            <fieldset className="grid max-w-2xl gap-2">
               <legend className="label mb-1">Rounds</legend>
               <RoundPlanEditor plan={plan} onChange={setPlan} size={size} from={0} />
               <span className="text-xs text-dim">From round 2, <em>Keep marks</em> carries on with the same cards; <em>Clear cards</em> gives everyone a fresh card and every song can play again. You can change the rounds to come on the DJ screen.</span>
@@ -173,7 +204,7 @@ export default function Home() {
             <div className="flex flex-wrap items-center gap-3">
               <label className="flex items-center gap-2"><input type="checkbox" checked={tune} onChange={(e) => setTune(e.target.checked)} /> Aim for the first bingo around song</label>
               <NumberInput aria-label="First bingo around song" value={aim} min={1} max={songCount || 999} onChange={setAim} />
-              <span className="text-xs text-dim">You can change this, and say which paper cards are handed out, in the DJ screen’s Game plan.</span>
+              <span className="text-xs text-dim">{tablesOn ? 'You can change this in the DJ screen’s Game plan.' : 'You can change this, and say which paper cards are handed out, in the DJ screen’s Game plan.'}</span>
             </div>
             <div>
               <button type="button" className="text-sm text-dim underline" onClick={() => setShowClip(!showClip)} aria-expanded={showClip}>Clip and break settings ({clip.clipSec}s clips, {clip.gapSec}s breaks)</button>
@@ -188,7 +219,7 @@ export default function Home() {
                 </div>
               </div>
             )}
-            <div><button type="button" className="btn btn-b px-6 py-3 text-lg" disabled={!set?.songs} onClick={start}>Open the DJ console</button></div>
+            <div><button type="button" className="btn btn-b px-6 py-3 text-lg" disabled={!set?.songs || (tablesOn && !tableSize)} onClick={start}>Open the DJ console</button></div>
           </div>
         )}
       </section>
