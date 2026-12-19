@@ -36,7 +36,7 @@ export function isoDurationMs(iso: string): number {
 
 export class YouTubeError extends Error {}
 
-async function get<T>(key: string, path: string, params: Record<string, string>): Promise<T> {
+export async function get<T>(key: string, path: string, params: Record<string, string>): Promise<T> {
   const q = new URLSearchParams({ ...params, key });
   const res = await fetch(`${API}/${path}?${q}`);
   const body = await res.json().catch(() => ({}));
@@ -55,7 +55,7 @@ async function get<T>(key: string, path: string, params: Record<string, string>)
 type VideoItem = { id: string; snippet?: { title?: string; channelTitle?: string; thumbnails?: Record<string, { url: string }> }; contentDetails?: { duration?: string }; status?: { embeddable?: boolean } };
 
 /** Full details (title, channel, length, whether it can be embedded) for up to 50 videos per request (1 unit each). */
-async function videos(key: string, ids: string[]): Promise<Song[]> {
+export async function videos(key: string, ids: string[]): Promise<Song[]> {
   const out: Song[] = [];
   for (let i = 0; i < ids.length; i += 50) {
     const r = await get<{ items?: VideoItem[] }>(key, 'videos', { part: 'snippet,contentDetails,status', id: ids.slice(i, i + 50).join(','), maxResults: '50' });
@@ -70,15 +70,11 @@ async function videos(key: string, ids: string[]): Promise<Song[]> {
   return out;
 }
 
-/** A YouTube / YouTube Music playlist's songs and name. Cheap: about 2 units per 50 songs. */
-export async function youtubePlaylist(key: string, link: string): Promise<{ name: string; songs: Song[]; skipped: number }> {
-  const id = parseYouTubePlaylist(link);
-  if (!id) throw new YouTubeError('That doesn’t look like a YouTube or YouTube Music playlist link (it should contain “list=”).');
-  const meta = await get<{ items?: { snippet?: { title?: string } }[] }>(key, 'playlists', { part: 'snippet', id });
-  const name = meta.items?.[0]?.snippet?.title ?? 'YouTube playlist';
+/** The video ids in a playlist, 50 per page, reading at most `pages` pages (1 unit each). */
+export async function playlistVideoIds(key: string, id: string, pages: number): Promise<string[]> {
   const ids: string[] = [];
   let page = '';
-  for (let n = 0; n < 20; n++) {
+  for (let n = 0; n < pages; n++) {
     const r = await get<{ items?: { contentDetails?: { videoId?: string } }[]; nextPageToken?: string }>(key, 'playlistItems', {
       part: 'contentDetails', playlistId: id, maxResults: '50', ...(page ? { pageToken: page } : {}),
     });
@@ -86,6 +82,16 @@ export async function youtubePlaylist(key: string, link: string): Promise<{ name
     if (!r.nextPageToken) break;
     page = r.nextPageToken;
   }
+  return ids;
+}
+
+/** A YouTube / YouTube Music playlist's songs and name. Cheap: about 2 units per 50 songs. */
+export async function youtubePlaylist(key: string, link: string): Promise<{ name: string; songs: Song[]; skipped: number }> {
+  const id = parseYouTubePlaylist(link);
+  if (!id) throw new YouTubeError('That doesn’t look like a YouTube or YouTube Music playlist link (it should contain “list=”).');
+  const meta = await get<{ items?: { snippet?: { title?: string } }[] }>(key, 'playlists', { part: 'snippet', id });
+  const name = meta.items?.[0]?.snippet?.title ?? 'YouTube playlist';
+  const ids = await playlistVideoIds(key, id, 20);
   const songs = await videos(key, [...new Set(ids)]);
   return { name, songs, skipped: new Set(ids).size - songs.length };
 }
