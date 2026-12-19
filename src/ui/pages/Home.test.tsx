@@ -57,3 +57,51 @@ test('aiming for the first bingo when starting a game hands the target to the DJ
   await userEvent.click(screen.getByRole('button', { name: 'Open the DJ console' }));
   await waitFor(async () => expect((await repo.listGames())[0]?.firstBingoAt).toBe(18));
 });
+
+async function withCardSet() {
+  const { generateCardSet } = await import('../../core/cards');
+  const { layout } = await import('../../test/fixtures');
+  await repo.saveCardSet({ ...generateCardSet(catPool(), layout(), { seed: 2, count: 20, startNumber: 1 }).set, id: 'cs', name: 'Gala' });
+}
+
+test('plans the rounds and starts the game with them', async () => {
+  await withCardSet();
+  render(<MemoryRouter><Home /></MemoryRouter>);
+  const rounds = await screen.findByRole('group', { name: 'Rounds' });
+  expect(within(rounds).getByLabelText('Round 1 pattern')).toHaveDisplayValue('Single line');
+  expect(within(rounds).queryByLabelText('Round 1 cards')).toBeNull();
+  await userEvent.click(within(rounds).getByRole('button', { name: 'Add a round' }));
+  await userEvent.click(within(rounds).getByRole('button', { name: 'Add a round' }));
+  await userEvent.selectOptions(within(rounds).getByLabelText('Round 2 pattern'), 'Four corners');
+  await userEvent.selectOptions(within(rounds).getByLabelText('Round 2 cards'), 'Clear cards');
+  await userEvent.selectOptions(within(rounds).getByLabelText('Round 3 pattern'), 'Blackout (full card)');
+  expect(within(rounds).getByLabelText('Round 3 cards')).toHaveDisplayValue('Keep marks');
+  await userEvent.click(screen.getByRole('button', { name: 'Open the DJ console' }));
+  const want = [{ patternId: 'line' }, { patternId: 'fourCorners', clear: true }, { patternId: 'blackout' }];
+  await waitFor(async () => expect((await repo.listGames())[0]?.roundPlan).toEqual(want));
+  const g = (await repo.listGames())[0];
+  expect(g.rounds).toHaveLength(1);
+  expect(g.rounds[0].patternId).toBe('line');
+  expect(g.rounds[0].clear).toBeUndefined();
+  expect(await repo.getSetting('roundPlan', [])).toEqual(want);
+});
+
+test('the last plan is the default', async () => {
+  await withCardSet();
+  await repo.setSetting('roundPlan', [{ patternId: 'x' }, { patternId: 'blackout', clear: true }]);
+  render(<MemoryRouter><Home /></MemoryRouter>);
+  const rounds = await screen.findByRole('group', { name: 'Rounds' });
+  await waitFor(() => expect(within(rounds).getByLabelText('Round 1 pattern')).toHaveDisplayValue('Letter X'));
+  expect(within(rounds).getByLabelText('Round 2 pattern')).toHaveDisplayValue('Blackout (full card)');
+  expect(within(rounds).getByLabelText('Round 2 cards')).toHaveDisplayValue('Clear cards');
+});
+
+test('a custom first round keeps its squares', async () => {
+  await withCardSet();
+  render(<MemoryRouter><Home /></MemoryRouter>);
+  const rounds = await screen.findByRole('group', { name: 'Rounds' });
+  await userEvent.selectOptions(within(rounds).getByLabelText('Round 1 pattern'), 'Custom pattern');
+  await userEvent.click(within(rounds).getByRole('button', { name: 'Cell 1' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Open the DJ console' }));
+  await waitFor(async () => expect((await repo.listGames())[0]?.rounds[0]).toMatchObject({ patternId: 'custom', customMask: [0] }));
+});

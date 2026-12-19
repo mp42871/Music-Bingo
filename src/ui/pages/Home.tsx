@@ -5,8 +5,8 @@ import { makeCallOrder } from '../../core/forecast';
 import { PATTERNS } from '../../core/patterns';
 import { randomSeed, uid } from '../../core/rng';
 import { liveCalls } from '../../core/rounds';
-import type { CardSet, ClipSettings, Game, Song } from '../../core/types';
-import { getSetting, listCardSets, listGames, saveGame } from '../../db/repo';
+import type { CardSet, ClipSettings, Game, PlannedRound, Song } from '../../core/types';
+import { getSetting, listCardSets, listGames, saveGame, setSetting } from '../../db/repo';
 import { fileLinksFor } from '../../game/liveSongs';
 import { OfflinePrepDialog } from '../components/OfflinePrepDialog';
 import { withLatestFiles } from '../../core/offline';
@@ -16,11 +16,25 @@ import { daysUntilReconnect } from '../../spotify/auth';
 import { useSpotify } from '../../app/spotifyStore';
 import { ReconnectNote } from './Settings';
 import { NumberInput } from '../components/NumberInput';
-import { PatternPicker } from '../components/PatternPicker';
+import { RoundPlanEditor } from '../components/RoundPlanEditor';
 import { Readiness } from '../components/Readiness';
 import { QuickGame } from '../components/QuickGame';
 import { listAudio } from '../../db/audio';
 import { useOnline } from '../../app/online';
+
+const ONE_ROUND: PlannedRound[] = [{ patternId: 'line' }];
+const PATTERN_IDS = new Set(PATTERNS.map((p) => p.id));
+
+/** A saved round plan, keeping only rounds with a pattern this app knows; round 1 never clears the cards. */
+function cleanPlan(p: unknown): PlannedRound[] {
+  const ok = Array.isArray(p) ? p.filter((x): x is PlannedRound => !!x && typeof x === 'object' && PATTERN_IDS.has((x as PlannedRound).patternId)) : [];
+  const out = ok.map((x, i): PlannedRound => ({
+    patternId: x.patternId,
+    ...(x.patternId === 'custom' && Array.isArray(x.customMask) ? { customMask: x.customMask.filter((n) => Number.isInteger(n)) } : {}),
+    ...(i > 0 && x.clear ? { clear: true } : {}),
+  }));
+  return out.length ? out : ONE_ROUND;
+}
 
 export default function Home() {
   const nav = useNavigate();
@@ -28,8 +42,7 @@ export default function Home() {
   const [games, setGames] = useState<Game[]>([]);
   const [setId, setSetId] = useState('');
   const [name, setName] = useState(`Music Bingo · ${new Date().toLocaleDateString()}`);
-  const [pattern, setPattern] = useState('line');
-  const [mask, setMask] = useState<number[]>([]);
+  const [plan, setPlan] = useState<PlannedRound[]>(ONE_ROUND);
   const [tune, setTune] = useState(false);
   const [aim, setAim] = useState(15);
   const [clip, setClip] = useState<ClipSettings>(DEFAULT_CLIP);
@@ -44,6 +57,7 @@ export default function Home() {
     listCardSets().then((s) => { setSets(s); if (s[0]) setSetId(s[0].id); });
     listGames().then((g) => setGames(g.filter((x) => x.status !== 'finished')));
     getSetting('clip', DEFAULT_CLIP).then((c) => setClip({ ...DEFAULT_CLIP, ...c }));
+    getSetting<unknown>('roundPlan', null).then((p) => setPlan(cleanPlan(p)));
     listAudio().then((fs) => setFileIds(new Set(fs.map((f) => f.id)))).catch(() => {});
   }, []);
 
@@ -63,12 +77,16 @@ export default function Home() {
     const pool = { id: set.poolId, name: set.name, songs: set.songs, categories: [...new Set(set.songs.flatMap((s) => s.categories))], createdAt: set.createdAt, updatedAt: set.createdAt };
     const order = makeCallOrder(pool, randomSeed());
     // The DJ console arranges the songs for the first-bingo target (its Game plan), counting the cards in play.
+    const rounds = cleanPlan(plan);
+    const first = rounds[0];
     const game: Game = {
       id: uid(), name, createdAt: Date.now(), pool, cardSetId: set.id, settings: clip, callOrder: order, calls: [],
-      rounds: [{ patternId: pattern, customMask: pattern === 'custom' ? mask : undefined, winners: [], startCall: 0 }], status: 'setup',
+      rounds: [{ patternId: first.patternId, customMask: first.patternId === 'custom' ? first.customMask ?? [] : undefined, winners: [], startCall: 0 }],
+      roundPlan: rounds, status: 'setup',
       ...(tune && aim > 0 ? { firstBingoAt: aim } : {}),
     };
-    void saveGame(game).then(() => nav(`/console/${game.id}`));
+    // The next game starts with the same plan.
+    void Promise.all([saveGame(game), setSetting('roundPlan', rounds)]).then(() => nav(`/console/${game.id}`));
   };
 
   const connected = useSpotify((s) => s.connected);
@@ -147,14 +165,11 @@ export default function Home() {
                 </select>
               </Field>
             </div>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <Field label="First round pattern">
-                <select value={pattern} onChange={(e) => setPattern(e.target.value)}>
-                  {PATTERNS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                </select>
-              </Field>
-              <PatternPicker size={size} patternId={pattern} mask={mask} onMask={setMask} />
-            </div>
+            <fieldset className="grid max-w-2xl gap-2">
+              <legend className="label mb-1">Rounds</legend>
+              <RoundPlanEditor plan={plan} onChange={setPlan} size={size} from={0} />
+              <span className="text-xs text-dim">From round 2, <em>Keep marks</em> carries on with the same cards; <em>Clear cards</em> gives everyone a fresh card and every song can play again. You can change the rounds to come on the DJ screen.</span>
+            </fieldset>
             <div className="flex flex-wrap items-center gap-3">
               <label className="flex items-center gap-2"><input type="checkbox" checked={tune} onChange={(e) => setTune(e.target.checked)} /> Aim for the first bingo around song</label>
               <NumberInput aria-label="First bingo around song" value={aim} min={1} max={songCount || 999} onChange={setAim} />
