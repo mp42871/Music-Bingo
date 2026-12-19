@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { PhoneDef } from '../core/phone';
 import { LIVE_REFUSALS, randomCode, type LiveBackend, type LiveClaim, type LiveExtra } from './types';
 import type { RemoteMsg } from './remote';
+import { readPages } from './pages';
 
 const friendly = (e: { message?: string } | null, fallback: string) =>
   new Error(
@@ -147,6 +148,18 @@ export function createSupabaseBackend(url: string, key: string): LiveBackend {
     async playerNames(code) {
       const { data } = await sb.from('live_players').select('card_number,name').eq('code', code);
       return Object.fromEntries((data ?? []).filter((r: { name: string | null }) => r.name).map((r: { card_number: number; name: string }) => [r.card_number, r.name]));
+    },
+    async undaubs(code) {
+      try {
+        const rows = await readPages<{ card_number: number; device: string }>((from, to) =>
+          sb.from('live_daubs').select('card_number,device').eq('code', code).eq('is_on', false).order('id').range(from, to));
+        return rows.map((r) => ({ card: r.card_number, device: r.device }));
+      } catch (e) { throw friendly(e as { message: string }, 'Bingo Wrapped couldn’t read the game.'); }
+    },
+    async playerDevices(code) {
+      const { data, error } = await sb.from('live_players').select('card_number,device').eq('code', code);
+      if (error) throw friendly(error, 'Bingo Wrapped couldn’t read the game.');
+      return Object.fromEntries((data ?? []).filter((r: { device: string | null }) => r.device).map((r: { card_number: number; device: string }) => [r.card_number, r.device]));
     },
     remote(secret, onMsg, onStatus) {
       // A broadcast channel nobody can find without the secret. Nothing is stored in the database.

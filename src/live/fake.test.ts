@@ -72,3 +72,10 @@ test('a BINGO claim carries the phone’s marks to the host', async () => {
   await fake.claim(code, 5001, 'Jordan', 'd1', [0, 6, 12]);
   expect(got[0].marks).toEqual([0, 6, 12]);
 });
+
+test('Wrapped reads: un-daubs and who holds each card', async () => {
+  const { fake, code } = await game();
+  for (const on of [true, false, true, false]) await fake.daub(code, 5001, 3, { song: 4 }, on, 'd1');
+  expect(await fake.undaubs(code)).toEqual([{ card: 5001, device: '#d1' }, { card: 5001, device: '#d1' }]);
+  expect(await fake.playerDevices(code)).toEqual({ 5001: '#d1' });
+});

@@ -56,6 +56,10 @@ export interface LiveBackend {
   raceDaubs(code: string, song: number): Promise<RaceDaub[]>;
   /** The name each phone gave, by card number (cards with no name left out). */
   playerNames(code: string): Promise<Record<number, string>>;
+  /** Bingo Wrapped, host: every un-daub in this game (card and phone fingerprint), oldest first. */
+  undaubs(code: string): Promise<{ card: number; device: string }[]>;
+  /** Bingo Wrapped, host: the phone fingerprint holding each card (the same fingerprint daubs carry). */
+  playerDevices(code: string): Promise<Record<number, string>>;
   /** Host remote: a relay between the DJ screen and the phones that know `secret` (never echoes to the sender). */
   remote(secret: string, onMsg: (m: RemoteMsg) => void, onStatus?: (ok: boolean) => void): RemoteLink;
 }

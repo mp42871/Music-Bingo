@@ -91,6 +91,12 @@ export function createFakeBackend(opts: { now?: () => number } = {}): LiveBacken
     async playerNames(code) {
       return Object.fromEntries(players.filter((p) => p.code === code && p.name).map((p) => [p.cardNumber, p.name]));
     },
+    async undaubs(code) {
+      return daubs.filter((x) => x.code === code && !x.on).map((x) => ({ card: x.card, device: x.device }));
+    },
+    async playerDevices(code) {
+      return Object.fromEntries(players.filter((p) => p.code === code).map((p) => [p.cardNumber, `#${p.device}`]));
+    },
     remote(secret, onMsg, onStatus) {
       const room = rooms.get(secret) ?? new Set();
       rooms.set(secret, room);
