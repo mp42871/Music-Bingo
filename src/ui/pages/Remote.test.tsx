@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import Remote from './Remote';
@@ -17,16 +17,18 @@ const STATE: RemoteState = {
 let fake: ReturnType<typeof createFakeBackend>;
 let dj: RemoteLink;
 let cmds: RemoteCmd[];
+let state: RemoteState;
 
 beforeEach(() => {
   fake = createFakeBackend();
   setLiveBackend(fake);
   cmds = [];
+  state = STATE;
   // A pretend DJ screen on the same link: answers hello with the state.
   dj = fake.remote('abc', (m: RemoteMsg) => {
     if (m.k !== 'cmd') return;
     cmds.push(m.cmd);
-    if (m.cmd.t === 'hello') queueMicrotask(() => dj.send({ k: 'state', state: STATE }));
+    if (m.cmd.t === 'hello') queueMicrotask(() => dj.send({ k: 'state', state }));
   });
 });
 afterEach(() => { dj.close(); setLiveBackend(undefined); vi.useRealTimers(); });
@@ -129,4 +131,23 @@ test('a link switched off on the DJ screen says so', async () => {
   await screen.findByRole('heading', { name: 'Friday' });
   act(() => dj.send({ k: 'ended', why: 'replaced' }));
   expect(screen.getByText(/switched off on the DJ screen/)).toBeInTheDocument();
+});
+
+test('with a winner and a round planned, Start round N starts it', async () => {
+  state = { ...STATE, round: 1, pattern: 'Single line', next: 'Four corners' };
+  open();
+  await userEvent.click(await screen.findByRole('button', { name: 'Start round 2: Four corners' }));
+  expect(sent()).toEqual([{ t: 'nextRound' }]);
+});
+
+test('no Start round button without a winner or a planned round', async () => {
+  state = { ...STATE, round: 1, winners: [], next: 'Four corners' };
+  open();
+  await screen.findByRole('heading', { name: 'Friday' });
+  expect(screen.queryByRole('button', { name: /Start round/ })).toBeNull();
+  cleanup();
+  state = { ...STATE, round: 1 };
+  open();
+  await screen.findByRole('heading', { name: 'Friday' });
+  expect(screen.queryByRole('button', { name: /Start round/ })).toBeNull();
 });

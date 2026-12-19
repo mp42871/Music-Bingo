@@ -5,7 +5,7 @@
 import { create } from 'zustand';
 import { checkClaim, missingCount } from '../core/claim';
 import { patternName } from '../core/patterns';
-import { absoluteCall, liveCalls } from '../core/rounds';
+import { absoluteCall, liveCalls, nextPlanned } from '../core/rounds';
 import { liveBackend } from '../live/config';
 import { HEARTBEAT_MS, newRemoteKey, parseCmd, type RemoteCmd, type RemoteLink, type RemoteReply, type RemoteState } from '../live/remote';
 import { currentRound, hintProgress, songLabel, useGame } from './store';
@@ -25,6 +25,7 @@ export function remoteState(): RemoteState | null {
   const played = liveCalls(game);
   const waiting = !!cs.currentId && cs.phase === 'manual' && !played.some((c) => c.songId === cs.currentId);
   const round = currentRound(game);
+  const upNext = nextPlanned(game);
   const clipMs = game.settings.clipSec * 1000;
   const inGap = cs.phase === 'gap' || (cs.phase === 'paused' && cs.pausedFrom === 'gap');
   const inClip = cs.phase === 'playing' || cs.phase === 'manual' || cs.phase === 'loading' || (cs.phase === 'paused' && cs.pausedFrom !== 'gap');
@@ -46,6 +47,7 @@ export function remoteState(): RemoteState | null {
     hints: cs.phase === 'done' ? { shown: 0, max: 0 } : hintProgress(game, cs, cur, hintLevel),
     claims: live.claims.map(({ id, cardNumber, name, valid, atCall, missing }) => ({ id, cardNumber, name, valid, atCall, missing })),
     winners: (round?.winners ?? []).map(({ cardNumber, name }) => (name ? { cardNumber, name } : { cardNumber })),
+    ...(upNext ? { next: patternName(upNext.patternId) } : {}),
   };
 }
 
@@ -98,6 +100,7 @@ export async function runRemote(cmd: RemoteCmd): Promise<RemoteReply | null> {
       return { id: cmd.id, kind: 'record', card: cmd.card, ok: true, message: `Recorded ${cardNo(cmd.card)}${cmd.name ? ` (${cmd.name})` : ''} as a winner.` };
     }
     case 'dismiss': st.dismissClaim(cmd.claim); return null;
+    case 'nextRound': await st.startNextRound(); return null;
   }
 }
 

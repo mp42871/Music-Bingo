@@ -233,6 +233,11 @@ export default function Remote() {
               {state.winners.map((w) => <span key={w.cardNumber} className="chip text-peak">🏆 {cardNo(w.cardNumber)}{w.name ? ` ${w.name}` : ''}</span>)}
             </section>
           )}
+          {state.winners.length > 0 && state.next && (
+            <button type="button" className="btn btn-b w-full py-4 text-lg" onClick={() => send({ t: 'nextRound' })}>
+              {`Start round ${state.round + 1}: ${state.next}`}
+            </button>
+          )}
         </>
       )}
     </main>

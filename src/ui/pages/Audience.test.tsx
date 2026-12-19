@@ -95,3 +95,20 @@ test('the Fastest Ear banner goes after 6 seconds', async () => {
     ch.close();
   } finally { vi.useRealTimers(); }
 });
+
+test('a clear-card round says the players are on a fresh card', async () => {
+  render(<Audience />);
+  const ch = new BroadcastChannel('music-bingo-audience');
+  await act(async () => { ch.postMessage(msg({ round: 2, pattern: 'Four corners', fresh: true })); await new Promise((r) => setTimeout(r, 30)); });
+  expect(await screen.findByText(/Playing for/)).toHaveTextContent('Round 2 · Playing for: Four corners · fresh card');
+  ch.close();
+});
+
+test('a keep-marks round says nothing about the card', async () => {
+  render(<Audience />);
+  const ch = new BroadcastChannel('music-bingo-audience');
+  await act(async () => { ch.postMessage(msg({ round: 2, pattern: 'Four corners' })); await new Promise((r) => setTimeout(r, 30)); });
+  expect(await screen.findByText(/Playing for/)).toHaveTextContent('Round 2 · Playing for: Four corners');
+  expect(screen.getByText(/Playing for/)).not.toHaveTextContent('fresh');
+  ch.close();
+});

@@ -87,7 +87,7 @@ export default function Audience() {
       ) : (
         <div className="relative flex w-full max-w-6xl flex-col items-center gap-8">
           <div className="font-display text-4xl md:text-5xl">{m.title}</div>
-          {m.pattern && <div className="chip px-5 py-2 text-xl">Round {m.round || 1} · Playing for: <strong className="ml-1 text-deck-a">{m.pattern}</strong></div>}
+          {m.pattern && <div className="chip px-5 py-2 text-xl">Round {m.round || 1} · Playing for: <strong className="ml-1 text-deck-a">{m.pattern}</strong>{m.fresh && <span className="ml-1">{' · fresh card'}</span>}</div>}
           {m.prize && <div data-testid="audience-prize" className="text-3xl">🎁 Prize: <strong className="text-peak">{m.prize}</strong></div>}
           <div className="flex items-end justify-center gap-2" aria-hidden style={{ height: '7rem' }}>
             {Array.from({ length: 24 }, (_, i) => (

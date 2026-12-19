@@ -6,7 +6,7 @@ import type { Phase } from '../game/controller';
 
 export type RemoteCmd =
   | { t: 'hello' } | { t: 'toggle' } | { t: 'next' } | { t: 'prev' } | { t: 'replay' }
-  | { t: 'mute' } | { t: 'duck' } | { t: 'hint' }
+  | { t: 'mute' } | { t: 'duck' } | { t: 'hint' } | { t: 'nextRound' }
   | { t: 'seek'; ms: -10000 | 10000 }
   | { t: 'volume'; delta: -5 | 5 }
   | { t: 'check'; id: string; card: number }
@@ -38,6 +38,8 @@ export interface RemoteState {
   hints: { shown: number; max: number };
   claims: RemoteClaim[];
   winners: { cardNumber: number; name?: string }[];
+  /** The next planned round's pattern, when one is planned. */
+  next?: string;
 }
 
 export type RemoteReply =
@@ -53,7 +55,7 @@ export type RemoteMsg =
 
 export interface RemoteLink { send(m: RemoteMsg): void; close(): void }
 
-const SIMPLE = new Set(['hello', 'toggle', 'next', 'prev', 'replay', 'mute', 'duck', 'hint']);
+const SIMPLE = new Set(['hello', 'toggle', 'next', 'prev', 'replay', 'mute', 'duck', 'hint', 'nextRound']);
 const isId = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 40;
 const isCard = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 99999;
 

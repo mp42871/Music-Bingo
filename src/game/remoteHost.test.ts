@@ -167,6 +167,18 @@ test('in a clear-card round the remote counts the round’s songs and records so
   expect(useGame.getState().game!.rounds[1].winners).toMatchObject([{ cardNumber: 1, name: 'Sam', atCall: 8 }]);
 });
 
+test('the remote learns the next planned round and can start it in one tap', async () => {
+  await setup([], { roundPlan: [{ patternId: 'line' }, { patternId: 'fourCorners', clear: true }] });
+  const p = phone();
+  await p.press({ t: 'hello' });
+  expect(p.last().next).toBe('Four corners');
+  await p.press({ t: 'nextRound' });
+  expect(useGame.getState().game!.rounds).toHaveLength(2);
+  expect(useGame.getState().game!.rounds[1]).toMatchObject({ patternId: 'fourCorners', clear: true });
+  expect(p.last()).toMatchObject({ round: 2, pattern: 'Four corners' });
+  expect(p.last().next).toBeUndefined();
+});
+
 test('hidden titles are marked hidden for the remote', async () => {
   await setup([], { settings: { ...DEFAULT_CLIP, startMode: 'beginning', fadeSec: 0, hideTitles: true } });
   const p = phone();

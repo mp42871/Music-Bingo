@@ -2,7 +2,7 @@ import { newRemoteKey, parseCmd, remoteLink, type RemoteMsg } from './remote';
 import { createFakeBackend } from './fake';
 
 test('parseCmd accepts every remote button', () => {
-  for (const t of ['hello', 'toggle', 'next', 'prev', 'replay', 'mute', 'duck', 'hint'] as const) expect(parseCmd({ t })).toEqual({ t });
+  for (const t of ['hello', 'toggle', 'next', 'prev', 'replay', 'mute', 'duck', 'hint', 'nextRound'] as const) expect(parseCmd({ t })).toEqual({ t });
   expect(parseCmd({ t: 'seek', ms: -10000 })).toEqual({ t: 'seek', ms: -10000 });
   expect(parseCmd({ t: 'seek', ms: 10000 })).toEqual({ t: 'seek', ms: 10000 });
   expect(parseCmd({ t: 'volume', delta: 5 })).toEqual({ t: 'volume', delta: 5 });

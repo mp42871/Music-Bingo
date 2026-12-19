@@ -8,7 +8,8 @@ import { phoneUrl } from '../../core/phone';
 import { setPhoneDef } from '../../game/phoneLink';
 import { liveWinners } from '../../core/check';
 import { patternName } from '../../core/patterns';
-import { absoluteCall, liveCalls } from '../../core/rounds';
+import { absoluteCall, liveCalls, nextPlanned, planned } from '../../core/rounds';
+import type { PlannedRound } from '../../core/types';
 import { currentRound, hintProgress, hybridPort, inPlayCards, roundMasks, songExtras, useGame } from '../../game/store';
 import { GamePlan } from '../console/GamePlan';
 import { ClipSettingsPanel } from '../components/ClipSettingsPanel';
@@ -16,6 +17,7 @@ import { Deck } from '../console/Deck';
 import { DevicePicker } from '../console/DevicePicker';
 import { Queue } from '../console/Queue';
 import { RoundDialog } from '../console/RoundDialog';
+import { RoundPlanEditor } from '../components/RoundPlanEditor';
 import { Transport } from '../console/Transport';
 import { BingoBar, WinnerTracker } from '../console/WinnerTracker';
 import { ClaimPanel } from '../console/ClaimPanel';
@@ -44,6 +46,8 @@ export default function Console() {
   const g = useGame();
   const [missing, setMissing] = useState(false);
   const [roundDlg, setRoundDlg] = useState(false);
+  /** The rounds to come, while the host changes them (null when the dialog is shut). */
+  const [planDraft, setPlanDraft] = useState<PlannedRound[] | null>(null);
   const [checking, setChecking] = useState<{ card: number | 'open'; marks?: number[] | null } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(true);
   const [params] = useSearchParams();
@@ -158,6 +162,17 @@ export default function Console() {
   const inOrder = new Set(ctrl.fullOrder());
   const removed = game.pool.songs.filter((s) => !s.excluded && !inOrder.has(s.id)).map((s) => s.id);
   const recorded = round?.winners.map((w) => w.cardNumber) ?? [];
+  const roundNo = game.rounds.length || 1;
+  const planLength = game.roundPlan?.length ?? 0;
+  const upNext = nextPlanned(game);
+  const hasWinner = (round?.winners.length ?? 0) > 0;
+  const finishGame = async () => {
+    // Save the finished game; the Google Drive backup (if on) starts inside this click and finishes in the background.
+    const { saved } = autoBackupOnClick(() => g.finish(), driveService);
+    await saved;
+    setRoundDlg(false);
+    nav(`/history?game=${game.id}`);
+  };
   // Play-it-yourself: the song on deck is only counted once you press Played — still show it as this song's number.
   // Only songs since the latest clear-card round count, and song numbers are counted from there.
   const played = liveCalls(game);
@@ -237,8 +252,8 @@ export default function Console() {
       <BingoBar live={live} recorded={recorded} onPhone={phoneCards} onCheck={(n) => openCheck(n)} />
       <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-5 lg:mt-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
         <div className="flex flex-col gap-5">
-          <div className="panel flex flex-wrap items-center gap-3 px-4 py-3">
-            <span className="font-display text-deck-a">Round {game.rounds.length || 1}</span>
+          <div className="panel flex flex-wrap items-center gap-3 px-4 py-3" data-testid="round-bar">
+            <span className="font-display text-deck-a">{planLength > roundNo ? `Round ${roundNo} of ${planLength}` : `Round ${roundNo}`}</span>
             <span className="text-lg font-semibold">{round ? patternName(round.patternId) : 'Single line'}</span>
             {round?.winners.map((w) => (
               <span key={w.cardNumber} className="chip text-peak">
@@ -248,6 +263,23 @@ export default function Console() {
               </span>
             ))}
             <button type="button" className="btn ml-auto" onClick={() => setRoundDlg(true)}>End round</button>
+            {hasWinner && upNext && (
+              <button type="button" className="btn btn-b w-full py-3 text-lg" onClick={() => void g.startNextRound()}>
+                {`Start round ${roundNo + 1}: ${patternName(upNext.patternId)}`}
+              </button>
+            )}
+            {hasWinner && !upNext && (
+              <div className="flex w-full flex-wrap gap-2">
+                <button type="button" className="btn btn-b" onClick={() => { if (confirm('End the game? You’ll see its results next.')) void finishGame(); }}>End game</button>
+                <button type="button" className="btn" onClick={() => setRoundDlg(true)}>Add a round</button>
+              </div>
+            )}
+            <div className="flex w-full flex-wrap items-center gap-2 text-sm text-dim">
+              {upNext
+                ? <span>{`Next: ${patternName(upNext.patternId)} · ${upNext.clear ? 'clear cards' : 'keep marks'}`}</span>
+                : <span>No more rounds planned.</span>}
+              <button type="button" className="btn px-2 py-0.5 text-xs" onClick={() => setPlanDraft(game.roundPlan ?? game.rounds.map(planned))}>{upNext ? 'Change' : 'Plan rounds'}</button>
+            </div>
             {extras.prizes && round && (
               <label className="flex w-full items-center gap-2 text-sm">🎁 Prize
                 <input aria-label="Prize for this round" key={g.game?.rounds.length} defaultValue={round.prize ?? ''} maxLength={80}
@@ -339,15 +371,22 @@ export default function Console() {
       </div>
 
       {roundDlg && (
-        <RoundDialog round={game.rounds.length || 1} size={size} onClose={() => setRoundDlg(false)}
-          onStart={async (p, m) => { await g.endRound([]); await g.startRound(p, m); setRoundDlg(false); }}
-          onFinish={async () => {
-            // Save the finished game; the Google Drive backup (if on) starts inside this click and finishes in the background.
-            const { saved } = autoBackupOnClick(() => g.finish(), driveService);
-            await saved;
-            setRoundDlg(false);
-            nav(`/history?game=${game.id}`);
-          }} />
+        <RoundDialog round={roundNo} size={size} initial={upNext ?? undefined} onClose={() => setRoundDlg(false)}
+          onStart={async (p, m, clear) => { await g.endRound([]); await g.startRound(p, m, clear); setRoundDlg(false); }}
+          onFinish={finishGame} />
+      )}
+      {planDraft && (
+        <div role="dialog" aria-modal="true" aria-label="Rounds to come" className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4">
+          <div className="panel max-h-full w-full max-w-lg overflow-auto p-5">
+            <h2 className="mb-1 text-xl font-bold">Rounds to come</h2>
+            <p className="mb-4 text-sm text-dim">Round {roundNo} is under way — use End round to change it.</p>
+            <RoundPlanEditor plan={planDraft} onChange={setPlanDraft} size={size} from={game.rounds.length} />
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" className="btn" onClick={() => setPlanDraft(null)}>Cancel</button>
+              <button type="button" className="btn btn-b" onClick={async () => { await g.setRoundPlan(planDraft.slice(game.rounds.length)); setPlanDraft(null); }}>Save</button>
+            </div>
+          </div>
+        </div>
       )}
       {quick && <QuickGame onClose={() => setQuick(false)} />}
       {showJoin && (

@@ -173,6 +173,66 @@ test('a quick game opens with the phone QR on and a print link ready', async () 
   await waitFor(() => expect(useGame.getState().showQr).toBe(true));
 });
 
+const PLAN = [{ patternId: 'line' }, { patternId: 'fourCorners', clear: true }, { patternId: 'blackout' }];
+const roundBar = () => screen.getByTestId('round-bar');
+
+test('the round bar shows the plan and the next round', async () => {
+  await setup([], { roundPlan: PLAN });
+  expect(within(roundBar()).getByText('Round 1 of 3')).toBeInTheDocument();
+  expect(within(roundBar()).getByText('Next: Four corners · clear cards')).toBeInTheDocument();
+  expect(within(roundBar()).queryByRole('button', { name: /Start round 2/ })).toBeNull();
+});
+
+test('after a winner, Start round 2 starts the planned round', async () => {
+  await setup([], { roundPlan: PLAN });
+  await act(async () => { await useGame.getState().recordWinner({ cardNumber: 1, atCall: 0 }); });
+  await userEvent.click(await within(roundBar()).findByRole('button', { name: 'Start round 2: Four corners' }));
+  await waitFor(() => expect(useGame.getState().game!.rounds).toHaveLength(2));
+  expect(useGame.getState().game!.rounds[1]).toMatchObject({ patternId: 'fourCorners', clear: true });
+  expect(within(roundBar()).getByText('Round 2 of 3')).toBeInTheDocument();
+  expect(within(roundBar()).queryByRole('button', { name: /Start round/ })).toBeNull();
+  expect(within(roundBar()).getByText('Next: Blackout (full card) · keep marks')).toBeInTheDocument();
+});
+
+test('Change edits the rounds to come', async () => {
+  await setup([], { roundPlan: PLAN });
+  await userEvent.click(within(roundBar()).getByRole('button', { name: 'Change' }));
+  const dlg = await screen.findByRole('dialog', { name: 'Rounds to come' });
+  expect(within(dlg).queryByLabelText('Round 1 pattern')).toBeNull();
+  await userEvent.selectOptions(within(dlg).getByLabelText('Round 2 pattern'), 'x');
+  await userEvent.selectOptions(within(dlg).getByLabelText('Round 2 cards'), 'Keep marks');
+  await userEvent.click(within(dlg).getByRole('button', { name: 'Remove round 3' }));
+  await userEvent.click(within(dlg).getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(useGame.getState().game!.roundPlan).toEqual([{ patternId: 'line' }, { patternId: 'x' }]));
+  expect(screen.queryByRole('dialog', { name: 'Rounds to come' })).toBeNull();
+  expect(within(roundBar()).getByText('Next: Letter X · keep marks')).toBeInTheDocument();
+});
+
+test('an old game shows End game and Add a round after a winner', async () => {
+  await setup();
+  expect(within(roundBar()).queryByRole('button', { name: 'End game' })).toBeNull();
+  await act(async () => { await useGame.getState().recordWinner({ cardNumber: 1, atCall: 0 }); });
+  expect(await within(roundBar()).findByRole('button', { name: 'End game' })).toBeInTheDocument();
+  expect(within(roundBar()).getByText('Round 1')).toBeInTheDocument();
+  expect(within(roundBar()).queryByText(/ of /)).toBeNull();
+  expect(within(roundBar()).getByRole('button', { name: 'End round' })).toBeInTheDocument();
+  await userEvent.click(within(roundBar()).getByRole('button', { name: 'Add a round' }));
+  expect(await screen.findByRole('dialog', { name: 'Next round' })).toBeInTheDocument();
+});
+
+test('End round starts on the planned round', async () => {
+  await setup([], { roundPlan: PLAN });
+  await userEvent.click(within(roundBar()).getByRole('button', { name: 'End round' }));
+  const dlg = await screen.findByRole('dialog', { name: 'Next round' });
+  expect(within(dlg).getByLabelText('Pattern')).toHaveValue('fourCorners');
+  expect(within(dlg).getByLabelText('Cards')).toHaveDisplayValue('Clear cards');
+  await userEvent.selectOptions(within(dlg).getByLabelText('Cards'), 'Keep marks');
+  await userEvent.click(within(dlg).getByRole('button', { name: 'Start round 2' }));
+  await waitFor(() => expect(useGame.getState().game!.rounds).toHaveLength(2));
+  expect(useGame.getState().game!.rounds[1].clear).toBeUndefined();
+  expect(useGame.getState().game!.roundPlan![1]).toEqual({ patternId: 'fourCorners' });
+});
+
 /** Three songs in round 1, then a clear-card round 2 in which card #0001's top row has played. */
 function clearRound(row: string[]): Partial<Game> {
   const others = pool.songs.map((s) => s.id).filter((id) => !row.includes(id));
