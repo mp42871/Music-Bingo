@@ -16,7 +16,8 @@ export interface LiveExtra {
   /** Fastest Ear is on (phones report daubs). `last`: the latest judged race, as [ms, rank] by card number. */
   ear?: { last?: { at: number; cards: Record<string, [ms: number, rank: number]> } };
   /** The round being played (always sent): its number, pattern name, and whether the cards started clear. */
-  round?: { n: number; name: string; fresh?: true };
+  /** The round: its number and pattern, `fresh` in a clear-card round, and `cleared`, the latest round that cleared the cards. */
+  round?: { n: number; name: string; fresh?: true; cleared?: number };
 }
 export interface LiveClaim {
   id: string; code: string; cardNumber: number; name: string; at: number;

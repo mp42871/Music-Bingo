@@ -46,7 +46,7 @@ test('a clear-card round brings every song back and counts only its own songs', 
   expect(g.rounds[1].clear).toBe(true);
   expect(st().ctrl!.upcoming()).toEqual(expect.arrayContaining([a, b]));
   expect(liveCalls(g)).toHaveLength(0);
-  expect(liveExtra().round).toEqual({ n: 2, name: 'Single line', fresh: true });
+  expect(liveExtra().round).toEqual({ n: 2, name: 'Single line', fresh: true, cleared: 2 });
   expect((await repo.getGame('g1'))!.rounds[1].clear).toBe(true);
 });
 
@@ -84,6 +84,23 @@ test('Start next round follows the plan', async () => {
   expect(g.rounds[0].endCall).toBe(2);
   expect(g.rounds[1]).toMatchObject({ patternId: 'fourCorners', clear: true, startCall: 2 });
   expect(await st().startNextRound()).toBe(false);
+});
+
+test('a keep-marks round after a clear-card round tells phones which round cleared the cards', async () => {
+  await setup();
+  await st().startRound('line', undefined, true);
+  await st().endRound([]);
+  await st().startRound('twoLines');
+  expect(liveExtra().round).toEqual({ n: 3, name: 'Two lines', cleared: 2 });
+});
+
+test('a double tap on Start next round starts the planned round once', async () => {
+  await setup({ roundPlan: [{ patternId: 'line' }, { patternId: 'fourCorners', clear: true }, { patternId: 'blackout' }] });
+  const [first, second] = await Promise.all([st().startNextRound(), st().startNextRound()]);
+  expect([first, second]).toEqual([true, false]);
+  expect(st().game!.rounds.map((r) => r.patternId)).toEqual(['line', 'fourCorners']);
+  expect(await st().startNextRound()).toBe(true);
+  expect(st().game!.rounds.map((r) => r.patternId)).toEqual(['line', 'fourCorners', 'blackout']);
 });
 
 test('setRoundPlan changes the rounds to come', async () => {

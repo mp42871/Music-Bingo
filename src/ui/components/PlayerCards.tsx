@@ -52,7 +52,9 @@ export function PlayerCards({ def, storageKey, live, extra }: {
   const round = extra?.round;
   useEffect(() => {
     if (!round || saved.round === round.n) return;
-    const clear = saved.round !== undefined && round.n > saved.round && !!round.fresh;
+    // Clear when a clear-card round started since this phone last saw a round (even one it missed).
+    const lastClear = round.cleared ?? (round.fresh ? round.n : 0);
+    const clear = saved.round !== undefined && round.n > saved.round && saved.round < lastClear;
     update({ ...saved, round: round.n, ...(clear ? { cards: saved.cards.map((c) => ({ ...c, marks: freeSquares(c.number), history: [] })) } : {}) });
     if (clear && saved.cards.length) setCleared(`Round ${round.n} · ${round.name} — your cards have been cleared.`);
   }); // runs after every render; returns at once when the round is already stored

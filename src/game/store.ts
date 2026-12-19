@@ -356,9 +356,13 @@ export const useGame = create<GameStore>((set, get) => ({
   async startNextRound() {
     const g = get().game;
     const p = g ? nextPlanned(g) : null;
-    if (!p) return false;
-    await get().endRound([]);
-    await get().startRound(p.patternId, p.customMask, p.clear);
+    // A double tap (on the DJ screen or a remote) starts the round once.
+    if (!p || startingNext) return false;
+    startingNext = true;
+    try {
+      await get().endRound([]);
+      await get().startRound(p.patternId, p.customMask, p.clear);
+    } finally { startingNext = false; }
     return true;
   },
   async setRoundPlan(future) {
@@ -490,6 +494,9 @@ export const useGame = create<GameStore>((set, get) => ({
 }));
 
 /** The music controller for a game: plays its song list, skipping songs that already count (since the latest clear-card round). */
+/** Start next round is under way (so a second tap does nothing). */
+let startingNext = false;
+
 function makeController(game: Game, songs: Map<string, Song>): GameController {
   const get = useGame.getState, set = useGame.setState;
   return new GameController(get().makePort(), [...game.callOrder], songs, game.settings, {
@@ -555,7 +562,9 @@ export function liveExtra(): LiveExtra {
   if (!game || !cs || !cardSet) return {};
   const r = currentRound(game);
   // Phones always know the round: its number, pattern, and whether the cards started clear.
-  const out: LiveExtra = { round: { n: game.rounds.length || 1, name: r ? patternName(r.patternId) : patternName('line'), ...(r?.clear ? { fresh: true as const } : {}) } };
+  // Phones that missed a clear-card round (put away, or offline) still clear when they see a later one.
+  const cleared = game.rounds.findLastIndex((x) => x.clear) + 1;
+  const out: LiveExtra = { round: { n: game.rounds.length || 1, name: r ? patternName(r.patternId) : patternName('line'), ...(r?.clear ? { fresh: true as const } : {}), ...(cleared ? { cleared } : {}) } };
   if (ex.phoneInfo) {
     const cur = cs.currentId ? songs.get(cs.currentId) : undefined;
     const se = songExtras(game, cs, cur, hintLevel);

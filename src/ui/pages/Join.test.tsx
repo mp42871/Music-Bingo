@@ -335,6 +335,20 @@ describe('rounds and BINGO', () => {
     expect(marked()[0]).toBe(true);
   });
 
+  test('a phone that missed a clear-card round still clears when it comes back', async () => {
+    await fake.setExtra(code, { round: { n: 1, name: 'Single line' } });
+    open(`/join/${code}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Give me a random card' }));
+    await screen.findByText('Round 1 · Single line');
+    await userEvent.click(screen.getAllByRole('gridcell')[0]);
+    expect(marked()[0]).toBe(true);
+    cleanup(); // the phone is put away during round 2 (clear cards) …
+    await fake.setExtra(code, { round: { n: 3, name: 'Two lines', cleared: 2 } });
+    open(`/join/${code}`); // … and comes back in round 3 (keep marks)
+    expect(await screen.findByText('Round 3 · Two lines — your cards have been cleared.')).toBeInTheDocument();
+    expect(marked()[0]).toBe(false);
+  });
+
   test('a phone with no stored round keeps its daubs', async () => {
     open(`/join/${code}`);
     await userEvent.click(await screen.findByRole('button', { name: 'Give me a random card' }));
