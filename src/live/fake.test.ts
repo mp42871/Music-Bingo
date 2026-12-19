@@ -64,3 +64,11 @@ test('player names by card', async () => {
   await fake.join(code, 5002, '', 'd2');
   expect(await fake.playerNames(code)).toEqual({ 5001: 'Jordan' });
 });
+
+test('a BINGO claim carries the phone’s marks to the host', async () => {
+  const { fake, code } = await game();
+  const got: { marks?: number[] | null }[] = [];
+  fake.watch(code, { players: () => {}, claim: (c) => got.push(c) });
+  await fake.claim(code, 5001, 'Jordan', 'd1', [0, 6, 12]);
+  expect(got[0].marks).toEqual([0, 6, 12]);
+});

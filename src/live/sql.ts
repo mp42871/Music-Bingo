@@ -82,6 +82,29 @@ grant execute on function daub_card(text, int, int, int, text, boolean, text) to
 `;
 
 /** One-time setup script the host pastes into Supabase → SQL Editor. Safe to run again. */
+/** BINGO claims carry the phone's marks (also applied on its own to the built-in project). Safe to run again. */
+export const CLAIM_MARKS_SQL = `
+-- BINGO with the phone's marks: the host sees them against the squares that should be marked.
+alter table live_claims add column if not exists marks int[];
+alter table live_claims drop constraint if exists live_claims_marks_size;
+alter table live_claims add constraint live_claims_marks_size check (marks is null or cardinality(marks) <= 49) not valid;
+
+-- Same checks as claim_card; the marks are kept as distinct square numbers 0–48.
+create or replace function claim_bingo(p_code text, p_card int, p_name text, p_device text, p_marks int[]) returns text
+language plpgsql security definer set search_path = public as $fn$
+begin
+  if not exists (select 1 from live_games where code = p_code and status = 'open') then return 'closed'; end if;
+  if not exists (select 1 from live_players where code = p_code and card_number = p_card and device = md5(p_device)) then return 'not_joined'; end if;
+  if exists (select 1 from live_claims where code = p_code and card_number = p_card and created_at > now() - interval '10 seconds') then return 'ok'; end if;
+  if (select count(*) from live_claims where code = p_code and created_at > now() - interval '1 minute') >= 60 then return 'ok'; end if;
+  insert into live_claims (code, card_number, name, marks) values (p_code, p_card, left(nullif(p_name, ''), 40),
+    (select array_agg(distinct m order by m) from unnest(p_marks) m where m between 0 and 48));
+  return 'ok';
+end $fn$;
+revoke all on function claim_bingo(text, int, text, text, int[]) from public;
+grant execute on function claim_bingo(text, int, text, text, int[]) to anon, authenticated;
+`;
+
 export const SETUP_SQL = `-- Music Bingo live play
 create table if not exists live_games (
   code text primary key,
@@ -233,4 +256,4 @@ do $$ begin
     alter publication supabase_realtime add table live_claims;
   end if;
 end $$;
-` + FASTEST_EAR_SQL;
+` + FASTEST_EAR_SQL + CLAIM_MARKS_SQL;

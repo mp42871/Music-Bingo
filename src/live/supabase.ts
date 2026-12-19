@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { PhoneDef } from '../core/phone';
-import { LIVE_REFUSALS, randomCode, type LiveBackend, type LiveExtra } from './types';
+import { LIVE_REFUSALS, randomCode, type LiveBackend, type LiveClaim, type LiveExtra } from './types';
 import type { RemoteMsg } from './remote';
 
 const friendly = (e: { message?: string } | null, fallback: string) =>
@@ -13,6 +13,24 @@ const friendly = (e: { message?: string } | null, fallback: string) =>
   );
 
 /** Live play on the host's own free Supabase project. */
+type ClaimRow = { id: number; code: string; card_number: number; name: string | null; created_at: string; marks?: number[] | null };
+const claimRow = (r: ClaimRow): LiveClaim => ({
+  id: String(r.id), code: r.code, cardNumber: r.card_number, name: r.name ?? '', at: Date.parse(r.created_at), marks: r.marks ?? null,
+});
+
+type Rpc = (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { code?: string; message: string } | null }>;
+/**
+ * BINGO with the phone's marks (claim_bingo). A live-play setup from before marks has no claim_bingo:
+ * then the claim goes through claim_card without them, so it still reaches the host.
+ */
+export async function sendClaim(rpc: Rpc, a: { code: string; card: number; name: string; device: string; marks?: number[] }): Promise<unknown> {
+  const base = { p_code: a.code, p_card: a.card, p_name: a.name, p_device: a.device };
+  let res = await rpc('claim_bingo', { ...base, p_marks: a.marks ?? [] });
+  if (res.error && (res.error.code === 'PGRST202' || /claim_bingo/.test(res.error.message))) res = await rpc('claim_card', base);
+  if (res.error) throw res.error;
+  return res.data;
+}
+
 export function createSupabaseBackend(url: string, key: string): LiveBackend {
   const sb: SupabaseClient = createClient(url, key, { auth: { persistSession: true, storageKey: 'mb.live.auth' } });
 
@@ -58,15 +76,15 @@ export function createSupabaseBackend(url: string, key: string): LiveBackend {
       };
       void count();
       // After a refresh, bring back BINGO claims from the last couple of minutes.
-      void sb.from('live_claims').select('id,code,card_number,name,created_at').eq('code', code)
+      // Every column: an older setup has no `marks`, a newer one does.
+      void sb.from('live_claims').select('*').eq('code', code)
         .gt('created_at', new Date(Date.now() - 120_000).toISOString())
-        .then(({ data }) => { for (const r of data ?? []) on.claim({ id: String(r.id), code: r.code, cardNumber: r.card_number, name: r.name ?? '', at: Date.parse(r.created_at) }); });
+        .then(({ data }) => { for (const r of data ?? []) on.claim(claimRow(r)); });
       const ch = sb.channel(`live-${code}`)
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'live_players', filter: `code=eq.${code}` }, () => void count())
         .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'live_players' }, () => void count())
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'live_claims', filter: `code=eq.${code}` }, (p) => {
-          const r = p.new as { id: number; code: string; card_number: number; name: string | null; created_at: string };
-          on.claim({ id: String(r.id), code: r.code, cardNumber: r.card_number, name: r.name ?? '', at: Date.parse(r.created_at) });
+          on.claim(claimRow(p.new as ClaimRow));
         })
         .subscribe();
       return () => { void sb.removeChannel(ch); };
@@ -101,9 +119,10 @@ export function createSupabaseBackend(url: string, key: string): LiveBackend {
     async leave(code, cardNumber, device) {
       await sb.rpc('leave_card', { p_code: code, p_card: cardNumber, p_device: device });
     },
-    async claim(code, cardNumber, name, device) {
-      const { data, error } = await sb.rpc('claim_card', { p_code: code, p_card: cardNumber, p_name: name || '', p_device: device });
-      if (error) throw friendly(error, 'Couldn’t send your BINGO — check your connection and try again.');
+    async claim(code, cardNumber, name, device, marks) {
+      let data: unknown;
+      try { data = await sendClaim((fn, args) => sb.rpc(fn, args), { code, card: cardNumber, name: name || '', device, marks }); }
+      catch (e) { throw friendly(e as { message: string }, 'Couldn’t send your BINGO — check your connection and try again.'); }
       if (data !== 'ok') throw new Error(LIVE_REFUSALS[data as string]?.(cardNumber) ?? 'Couldn’t send your BINGO — try again.');
     },
     async daub(code, cardNumber, cell, what, on, device) {

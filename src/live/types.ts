@@ -18,7 +18,11 @@ export interface LiveExtra {
   /** The round being played (always sent): its number, pattern name, and whether the cards started clear. */
   round?: { n: number; name: string; fresh?: true };
 }
-export interface LiveClaim { id: string; code: string; cardNumber: number; name: string; at: number }
+export interface LiveClaim {
+  id: string; code: string; cardNumber: number; name: string; at: number;
+  /** The squares the phone had marked when it claimed (cell indexes), or null when it didn't send them. */
+  marks?: number[] | null;
+}
 
 /** Everything live play needs from a shared backend (Supabase in the app, in-memory in tests). */
 export interface LiveBackend {
@@ -41,7 +45,8 @@ export interface LiveBackend {
   /** Give a card back so another phone can use it. */
   leave(code: string, cardNumber: number, device: string): Promise<void>;
   /** Only the phone holding the card can claim with it. */
-  claim(code: string, cardNumber: number, name: string, device: string): Promise<void>;
+  /** BINGO: `marks` are the squares the phone has marked (the host sees them against the right ones). */
+  claim(code: string, cardNumber: number, name: string, device: string, marks?: number[]): Promise<void>;
   /** Fastest Ear, phones: a daub (on) or un-daub on a card this phone holds. Says nothing about whether it was right. */
   daub(code: string, cardNumber: number, cell: number, what: { song?: number; artist?: string }, on: boolean, device: string): Promise<void>;
   /** Fastest Ear, host: start, pause, resume or end the race for a song (its index in the phones' song list). */

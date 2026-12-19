@@ -33,3 +33,10 @@ test('Fastest Ear: races are private, daubs readable only by the host, phones da
   expect(SETUP_SQL).toMatch(/>= 120 then return 'ok'/);
   expect(SETUP_SQL).toContain('create policy "host reads daubs" on live_daubs');
 });
+
+test('claims can carry the phone’s marks, through their own function', () => {
+  expect(SETUP_SQL).toContain('alter table live_claims add column if not exists marks int[]');
+  expect(SETUP_SQL).toContain('create or replace function claim_bingo(p_code text, p_card int, p_name text, p_device text, p_marks int[])');
+  expect(SETUP_SQL).toContain('grant execute on function claim_bingo(text, int, text, text, int[]) to anon, authenticated');
+  expect(SETUP_SQL).toContain('where m between 0 and 48');
+});

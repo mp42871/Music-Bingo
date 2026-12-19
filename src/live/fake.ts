@@ -56,10 +56,10 @@ export function createFakeBackend(opts: { now?: () => number } = {}): LiveBacken
       const i = players.findIndex((p) => p.code === code && p.cardNumber === cardNumber && p.device === device);
       if (i >= 0) { players.splice(i, 1); count(code); }
     },
-    async claim(code, cardNumber, name, device) {
+    async claim(code, cardNumber, name, device, marks) {
       if (games.get(code)?.status !== 'open') throw new Error(LIVE_REFUSALS.closed(cardNumber));
       if (!players.some((p) => p.code === code && p.cardNumber === cardNumber && p.device === device)) throw new Error(LIVE_REFUSALS.not_joined(cardNumber));
-      const c = { id: String(++id), code, cardNumber, name, at: Date.now() };
+      const c = { id: String(++id), code, cardNumber, name, at: Date.now(), marks: marks ?? null };
       claims.push(c);
       for (const w of watchers) if (w.code === code) w.on.claim(c);
     },
