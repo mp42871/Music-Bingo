@@ -1,8 +1,8 @@
-import { checkClaim, findCard, gameToCsv, missingCount } from './claim';
+import { checkClaim, compareMarks, findCard, gameToCsv, missingCount } from './claim';
 import { generateCard, generateCardSet } from './cards';
 import { DEFAULT_CLIP } from './clip';
 import { masksFor } from './patterns';
-import type { Game } from './types';
+import type { Card, Game } from './types';
 import { catPool, layout } from '../test/fixtures';
 
 const pool = catPool();
@@ -46,4 +46,21 @@ test('gameToCsv lists every call', () => {
   const lines = csv.split('\n');
   expect(lines[0]).toBe('call,title,artist,time');
   expect(lines).toHaveLength(4);
+});
+
+test('a clear-card round counts only its own songs', () => {
+  const before = { ...game(20), rounds: [{ patternId: 'line', winners: [], startCall: 0 }, { patternId: 'line', winners: [], startCall: 17, clear: true }] };
+  expect(checkClaim(set, before, 42)!.result.valid).toBe(false);
+  const during = { ...game(17), rounds: [{ patternId: 'line', winners: [], startCall: 0 }, { patternId: 'line', winners: [], startCall: 12, clear: true }] };
+  const r = checkClaim(set, during, 42)!;
+  expect(r.result.valid).toBe(true);
+  expect(r.result.firstValidAtCall).toBe(5);
+  expect(r.offset).toBe(12);
+});
+
+test('compareMarks sets the player’s marks against the played squares', () => {
+  const card = { number: 1, cells: [{ kind: 'song', songId: 'a' }, { kind: 'song', songId: 'b' }, { kind: 'song', songId: 'c' }, { kind: 'free' }] } as Card;
+  const r = compareMarks(card, [true, true, false, true], [1, 2, 3]);
+  expect(r.cells).toEqual(['missed', 'ok', 'wrong', null]);
+  expect(r).toMatchObject({ marked: 2, wrong: 1, missed: 1 });
 });

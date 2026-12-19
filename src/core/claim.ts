@@ -2,6 +2,7 @@ import { generateCard } from './cards';
 import { checkCard, type CheckResult } from './check';
 import { cleanTitle } from './io';
 import { masksFor } from './patterns';
+import { liveCalls, segmentStart } from './rounds';
 import type { Card, CardSet, Game, Pool } from './types';
 
 export const PHONE_MIN = 5000;
@@ -20,13 +21,32 @@ export function findCard(set: CardSet, number: number): { card: Card; source: 'p
   return null;
 }
 
-export function checkClaim(set: CardSet, game: Game, number: number): { card: Card; source: 'printed' | 'phone'; result: CheckResult; masks: number[][] } | null {
+/**
+ * Checks a card against the songs that count (since the latest clear-card round).
+ * `result.firstValidAtCall` counts from there; `offset` turns it into a number from the start of the game.
+ */
+export function checkClaim(set: CardSet, game: Game, number: number): { card: Card; source: 'printed' | 'phone'; result: CheckResult; masks: number[][]; offset: number } | null {
   const found = findCard(set, number);
   if (!found) return null;
   const round = game.rounds.at(-1);
   const masks = masksFor(round?.patternId ?? 'line', set.layout.size, round?.customMask);
   const songs = new Map(game.pool.songs.map((s) => [s.id, s]));
-  return { ...found, masks, result: checkCard(found.card, game.calls, masks, songs) };
+  return { ...found, masks, result: checkCard(found.card, liveCalls(game), masks, songs), offset: segmentStart(game) };
+}
+
+/** How a square on a claimed card compares: marked and played, marked but not played, or played but not marked. */
+export type CompareMark = 'ok' | 'wrong' | 'missed' | null;
+
+/** A phone player's marks against the squares that should be marked (free squares are left out). */
+export function compareMarks(card: Card, shouldBe: boolean[], marks: number[]): { cells: CompareMark[]; marked: number; wrong: number; missed: number } {
+  const mine = new Set(marks);
+  const cells: CompareMark[] = card.cells.map((c, i) => {
+    if (c.kind === 'free') return null;
+    if (mine.has(i)) return shouldBe[i] ? 'ok' : 'wrong';
+    return shouldBe[i] ? 'missed' : null;
+  });
+  const marked = card.cells.filter((c, i) => c.kind !== 'free' && mine.has(i)).length;
+  return { cells, marked, wrong: cells.filter((c) => c === 'wrong').length, missed: cells.filter((c) => c === 'missed').length };
 }
 
 /** Fewest squares still needed to complete any winning mask. */

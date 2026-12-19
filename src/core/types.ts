@@ -56,7 +56,11 @@ export interface Round {
   prize?: string;
   /** Tie-breaker draw among this round's winners. */
   tieBreak?: { cards: number[]; winner: number; at: number };
+  /** The round started with clear cards: every song came back and only this round's songs count. */
+  clear?: boolean;
 }
+/** A round in the game's plan (set on the start page, changed on the DJ screen). */
+export interface PlannedRound { patternId: string; customMask?: number[]; clear?: boolean }
 export interface ClipSettings {
   clipSec: number; gapSec: number;
   startMode: 'beginning' | 'fixed' | 'random' | 'marker';
@@ -100,6 +104,8 @@ export interface Game {
   remoteKey?: string;
   /** Fastest Ear: each raced song's results, fastest first (for Bingo Wrapped). */
   ears?: EarRecord[];
+  /** The rounds planned for this game; index 0 is round 1. */
+  roundPlan?: PlannedRound[];
 }
 export interface ResumePoint { songId: string; positionMs: number; clipElapsedMs: number; clipStartMs: number }
 export interface AudioFile {
