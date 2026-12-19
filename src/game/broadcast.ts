@@ -9,6 +9,8 @@ export interface AudienceMessage {
   clipMs: number;
   pattern: string;
   round: number;
+  /** This round started with clear cards (paper players take a fresh card). */
+  fresh?: boolean;
   revealed: { title: string; artist: string; art?: string } | null;
   phoneUrl?: string;
   showQr: boolean;

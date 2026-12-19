@@ -11,7 +11,9 @@ import { useEar } from './earState';
 import type { EarRecord } from '../core/ear';
 import { createSpotifyPort } from './spotifyPort';
 import { DEFAULT_STYLE } from '../core/style';
-import type { Card, CardSet, ClipSettings, Game, Song } from '../core/types';
+import type { Card, CardSet, ClipSettings, Game, PlannedRound, Round, Song } from '../core/types';
+import { liveCalls, nextPlanned, planned, segmentStart, withPlanned } from '../core/rounds';
+import { mulberry32, randomSeed, shuffle } from '../core/rng';
 import { planOrder } from '../core/plan';
 import { parseCardRange } from '../core/cardEdit';
 import { getCardSet, getGame, getSetting, saveGame, setSetting } from '../db/repo';
@@ -114,7 +116,12 @@ interface GameStore {
   setShowQr(v: boolean): void;
   updateSettings(p: Partial<ClipSettings>): void;
   endRound(winners: { cardNumber: number; name?: string; prize?: string }[]): Promise<void>;
-  startRound(patternId: string, customMask?: number[]): Promise<void>;
+  /** Start the next round. With `clear`, the cards start clear: every song comes back in a fresh shuffle. */
+  startRound(patternId: string, customMask?: number[], clear?: boolean): Promise<void>;
+  /** End this round and start the planned next one (false when nothing is planned). */
+  startNextRound(): Promise<boolean>;
+  /** Change the rounds still to come (rounds already played stay as played). */
+  setRoundPlan(future: PlannedRound[]): Promise<void>;
   recordWinner(w: { cardNumber: number; name?: string; prize?: string; atCall: number }): Promise<void>;
   /** Take a winner off the current round (a wrong tap). */
   removeWinner(cardNumber: number): Promise<void>;
@@ -226,10 +233,10 @@ export const useGame = create<GameStore>((set, get) => ({
     const { game, cardSet, ctrl, songs, live } = get();
     if (!game || !cardSet || !ctrl || !game.firstBingoAt || game.status === 'finished') { set({ plan: null }); return; }
     const round = currentRound(game);
-    const target = (round?.startCall ?? 0) + game.firstBingoAt;
+    const target = (round?.startCall ?? 0) - segmentStart(game) + game.firstBingoAt;
     const cards = inPlayCards(cardSet, game, live.phoneCards);
     const masks = roundMasks(game, cardSet.layout.size);
-    const called = game.calls.map((c) => c.songId);
+    const called = liveCalls(game).map((c) => c.songId);
     const upcoming = ctrl.upcoming();
     if (round?.winners.length) { set({ plan: { target, firstAt: 0 } }); return; }
     const r = planOrder({ cards, masks, songsById: songs, called, upcoming, target });
@@ -250,27 +257,7 @@ export const useGame = create<GameStore>((set, get) => ({
     const game = { ...stored, pool: { ...stored.pool, songs: withLatestFiles(stored.pool.songs, live) } };
     const songs = new Map(game.pool.songs.map((s) => [s.id, s]));
     set({ songs });
-    const ctrl = new GameController(get().makePort(), [...game.callOrder], songs, game.settings, {
-      onState: (cs) => {
-        if ((cs.currentId ?? null) !== get().hintSong) set({ hintSong: cs.currentId ?? null, hintLevel: 0 });
-        set({ cs }); broadcast();
-      },
-      onCall: (c) => {
-        const g = get().game;
-        if (!g) return;
-        const next = { ...g, status: 'live' as const, calls: [...g.calls, c], callOrder: get().ctrl?.fullOrder() ?? g.callOrder, resumeAt: undefined };
-        set({ game: next, revealed: false });
-        void saveSafe(next);
-      },
-      onError: (m) => set((s) => ({ errors: [...s.errors.slice(-3), m] })),
-      onOrder: (order) => {
-        const g = get().game;
-        if (!g) return;
-        const next = { ...g, callOrder: order };
-        set({ game: next });
-        void saveSafe(next);
-      },
-    }, Date.now, Math.random, game.calls.map((c) => c.songId), game.status === 'finished' ? undefined : game.resumeAt);
+    const ctrl = makeController(game, songs);
     if (!dbChannel) {
       try {
         dbChannel = new BroadcastChannel(DB_CHANNEL);
@@ -344,13 +331,42 @@ export const useGame = create<GameStore>((set, get) => ({
     await saveSafe(next);
     broadcast();
   },
-  async startRound(patternId, customMask) {
+  async startRound(patternId, customMask, clear) {
     const g = get().game;
     if (!g) return;
-    const next = { ...g, rounds: [...g.rounds, { patternId, customMask, winners: [], startCall: g.calls.length }] };
+    const round: Round = { patternId, customMask, winners: [], startCall: g.calls.length, ...(clear ? { clear: true } : {}) };
+    let next: Game = { ...g, rounds: [...g.rounds, round], roundPlan: withPlanned(g.roundPlan, g.rounds, g.rounds.length, planned(round)) };
+    if (clear) {
+      // Clear cards: every song in the game comes back (songs the host took out stay out), in a fresh shuffle.
+      const old = get().ctrl;
+      const songsIn = [...new Set(old?.fullOrder() ?? g.callOrder)];
+      next = { ...next, callOrder: shuffle(songsIn, mulberry32(randomSeed())), resumeAt: undefined };
+      const volume = old?.state.volume, muted = old?.state.muted;
+      old?.detach(); // pauses the music: the host presses Play to start the round
+      const ctrl = makeController(next, get().songs);
+      if (volume !== undefined) ctrl.setVolume(volume);
+      if (muted) ctrl.toggleMute();
+      set({ ctrl, cs: ctrl.state, hintLevel: 0, hintSong: null, revealed: false });
+    }
     set({ game: next });
     await saveSafe(next);
     get().replan();
+    broadcast();
+  },
+  async startNextRound() {
+    const g = get().game;
+    const p = g ? nextPlanned(g) : null;
+    if (!p) return false;
+    await get().endRound([]);
+    await get().startRound(p.patternId, p.customMask, p.clear);
+    return true;
+  },
+  async setRoundPlan(future) {
+    const g = get().game;
+    if (!g) return;
+    const next = { ...g, roundPlan: [...g.rounds.map(planned), ...future] };
+    set({ game: next });
+    await saveSafe(next);
     broadcast();
   },
   async addEar(rec) {
@@ -473,6 +489,32 @@ export const useGame = create<GameStore>((set, get) => ({
   },
 }));
 
+/** The music controller for a game: plays its song list, skipping songs that already count (since the latest clear-card round). */
+function makeController(game: Game, songs: Map<string, Song>): GameController {
+  const get = useGame.getState, set = useGame.setState;
+  return new GameController(get().makePort(), [...game.callOrder], songs, game.settings, {
+    onState: (cs) => {
+      if ((cs.currentId ?? null) !== get().hintSong) set({ hintSong: cs.currentId ?? null, hintLevel: 0 });
+      set({ cs }); broadcast();
+    },
+    onCall: (c) => {
+      const g = get().game;
+      if (!g) return;
+      const next = { ...g, status: 'live' as const, calls: [...g.calls, c], callOrder: get().ctrl?.fullOrder() ?? g.callOrder, resumeAt: undefined };
+      set({ game: next, revealed: false });
+      void saveSafe(next);
+    },
+    onError: (m) => set((s) => ({ errors: [...s.errors.slice(-3), m] })),
+    onOrder: (order) => {
+      const g = get().game;
+      if (!g) return;
+      const next = { ...g, callOrder: order };
+      set({ game: next });
+      void saveSafe(next);
+    },
+  }, Date.now, Math.random, liveCalls(game).map((c) => c.songId), game.status === 'finished' ? undefined : game.resumeAt);
+}
+
 export function roundMasks(g: Game, size: 3 | 4 | 5) {
   const r = currentRound(g);
   return r ? masksFor(r.patternId, size, r.customMask) : masksFor('line', size);
@@ -487,10 +529,10 @@ function broadcast() {
   const style = { ...DEFAULT_STYLE, ...cardSet?.style };
   const msg: AudienceMessage = {
     type: 'state', title: style.title || game.name,
-    callNumber: game.calls.length + (cs.phase === 'manual' && cs.currentId && !game.calls.some((c) => c.songId === cs.currentId) ? 1 : 0),
+    callNumber: liveCalls(game).length + (cs.phase === 'manual' && cs.currentId && !liveCalls(game).some((c) => c.songId === cs.currentId) ? 1 : 0),
     total: game.callOrder.length,
     phase: cs.phase, gapRemainingMs: cs.gapRemainingMs, clipElapsedMs: cs.clipElapsedMs, clipMs: game.settings.clipSec * 1000,
-    pattern: r ? patternName(r.patternId) : '', round: game.rounds.length,
+    pattern: r ? patternName(r.patternId) : '', round: game.rounds.length, ...(r?.clear ? { fresh: true } : {}),
     revealed: revealed && cur ? { title: songLabel(cur), artist: cur.artist, art: cur.artUrl } : null,
     ...songExtras(game, cs, cur, hintLevel),
     // Offline play is paper cards only: no phone QR or join details while this computer is offline.
@@ -511,7 +553,9 @@ export function liveExtra(): LiveExtra {
   const { game, cs, songs, cardSet, hintLevel } = useGame.getState();
   const ex = useExtras.getState().extras;
   if (!game || !cs || !cardSet) return {};
-  const out: LiveExtra = {};
+  const r = currentRound(game);
+  // Phones always know the round: its number, pattern, and whether the cards started clear.
+  const out: LiveExtra = { round: { n: game.rounds.length || 1, name: r ? patternName(r.patternId) : patternName('line'), ...(r?.clear ? { fresh: true as const } : {}) } };
   if (ex.phoneInfo) {
     const cur = cs.currentId ? songs.get(cs.currentId) : undefined;
     const se = songExtras(game, cs, cur, hintLevel);
@@ -525,7 +569,7 @@ export function liveExtra(): LiveExtra {
     const index = new Map((cardSet.songs ?? []).filter((s) => !s.excluded).map((s, i) => [s.id, i]));
     // Fastest Ear: the song racing now would give itself away, so it lights up once its race ends.
     const racing = useEar.getState().open?.songId;
-    out.called = game.calls.filter((c) => c.songId !== racing).map((c) => index.get(c.songId)).filter((i): i is number => i !== undefined);
+    out.called = liveCalls(game).filter((c) => c.songId !== racing).map((c) => index.get(c.songId)).filter((i): i is number => i !== undefined);
   }
   if (ex.fastestEar) {
     const last = useEar.getState().last;

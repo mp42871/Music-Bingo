@@ -578,7 +578,7 @@ describe('game extras (all off unless turned on)', () => {
     await userEvent.keyboard(' ');
     await waitFor(() => expect(useGame.getState().game!.calls).toHaveLength(1));
     act(() => useGame.getState().giveHint());
-    expect(liveExtra()).toEqual({});
+    expect(liveExtra()).toEqual({ round: { n: 1, name: 'Single line' } }); // only the round, which phones always get
     await turnOn({ phoneInfo: true, easyMode: true });
     const ex = liveExtra();
     expect(ex.hints?.length).toBe(1);
