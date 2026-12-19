@@ -1,15 +1,13 @@
 import { generateCardSet } from '../core/cards';
-import { useClean } from '../app/cleanStore';
+import type { MusicFrom } from '../app/musicFrom';
 import { DEFAULT_CLIP } from '../core/clip';
 import { makeCallOrder } from '../core/forecast';
-import { presetQueries, type Preset } from '../core/presets';
-import { randomSeed, shuffle, uid } from '../core/rng';
+import type { Preset } from '../core/presets';
+import { randomSeed, uid } from '../core/rng';
 import { DEFAULT_STYLE } from '../core/style';
 import type { CardLayout, CardSet, ClipSettings, Game, Pool, PrintStyle, Song } from '../core/types';
 import { getSetting, saveCardSet, saveGame, savePool } from '../db/repo';
-import type { SpotifyApi } from '../spotify/api';
-import { collect } from '../spotify/collect';
-import { collectCurated, parseCurated } from '../spotify/curated';
+import { findCategorySongs, findRequestSongs, type FindDeps } from './findSongs';
 
 export class QuickGameError extends Error {
   constructor(message: string) { super(message); this.name = 'QuickGameError'; }
@@ -29,19 +27,15 @@ export function requestTitle(r: QuickRequest): string {
   return `${base} Bingo`;
 }
 
-/** Crowd request → saved playlist, card set and game, ready for the console. */
+/** Crowd request → saved playlist, card set and game, ready for the console. Songs come from `source` (Spotify, YouTube or the built-in lists). */
 export async function buildQuickGame(
-  api: Pick<SpotifyApi, 'searchTracks'>, req: QuickRequest, opts: QuickOptions, onStep: (s: string) => void = () => {},
+  source: MusicFrom, deps: FindDeps, req: QuickRequest, opts: QuickOptions, onStep: (s: string) => void = () => {},
 ): Promise<{ pool: Pool; cardSet: CardSet; game: Game }> {
   const title = requestTitle(req);
   onStep('Finding songs…');
-  let songs: Song[];
-  if (req.kind === 'preset' && req.preset.songs)
-    songs = (await collectCurated(api, shuffle(parseCurated(req.preset.songs), Math.random), opts.songs, 0, new Set(), { clean: useClean.getState().on })).songs;
-  else {
-    const queries = req.kind === 'preset' ? presetQueries(req.preset) : req.kind === 'artist' ? [`artist:"${req.name.replace(/"/g, '').trim()}"`] : [req.text.trim()];
-    songs = (await collect(api, queries, opts.songs, undefined, new Set(), { clean: useClean.getState().on })).songs;
-  }
+  let songs: Song[] = req.kind === 'preset'
+    ? await findCategorySongs(source, req.preset, opts.songs, new Set(), deps)
+    : await findRequestSongs(source, req, opts.songs, deps);
   songs = songs.map((s) => ({ ...s, categories: [] }));
   if (songs.length < needed(opts.size)) {
     const fits = ([5, 4, 3] as const).find((n) => songs.length >= needed(n));

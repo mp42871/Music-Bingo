@@ -1,9 +1,13 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useOnline } from '../../app/online';
+import { useClean } from '../../app/cleanStore';
+import { useMusicSource } from '../../app/musicFrom';
 import { useSpotify } from '../../app/spotifyStore';
+import { useYouTubeKey } from '../../app/youtubeKey';
 import type { Preset } from '../../core/presets';
+import { ARTIST_NEEDS } from '../../game/findSongs';
 import { buildQuickGame, requestTitle, type QuickRequest } from '../../game/quickGame';
+import { MusicFromPicker } from './MusicFromPicker';
 import { NumberInput } from './NumberInput';
 import { PresetPicker } from './PresetPicker';
 
@@ -12,8 +16,8 @@ type Mode = 'preset' | 'artist' | 'text';
 /** Crowd request → playlist, cards and game in one step. */
 export function QuickGame({ onClose }: { onClose(): void }) {
   const nav = useNavigate();
-  const { api, connected } = useSpotify();
-  const online = useOnline();
+  const api = useSpotify((s) => s.api);
+  const { avail, source, choose } = useMusicSource();
   const [mode, setMode] = useState<Mode>('preset');
   const [preset, setPreset] = useState<Preset | null>(null);
   const [artist, setArtist] = useState('');
@@ -24,8 +28,9 @@ export function QuickGame({ onClose }: { onClose(): void }) {
   const [step, setStep] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
+  const noSearch = source === 'yourself' && mode !== 'preset';
   const req: QuickRequest | null =
-    mode === 'preset' ? (preset ? { kind: 'preset', preset } : null)
+    noSearch ? null : mode === 'preset' ? (preset ? { kind: 'preset', preset } : null)
       : mode === 'artist' ? (artist.trim() ? { kind: 'artist', name: artist } : null)
         : text.trim() ? { kind: 'text', text } : null;
 
@@ -33,7 +38,8 @@ export function QuickGame({ onClose }: { onClose(): void }) {
     if (!req) return;
     setErr(null);
     try {
-      const { game } = await buildQuickGame(api, req, { songs, cards, size }, setStep);
+      const deps = { spotify: api, youtubeKey: useYouTubeKey.getState().key, clean: useClean.getState().on };
+      const { game } = await buildQuickGame(source, deps, req, { songs, cards, size }, setStep);
       onClose();
       nav(`/console/${game.id}?new=1`);
     } catch (e) {
@@ -51,19 +57,18 @@ export function QuickGame({ onClose }: { onClose(): void }) {
           <h2 className="font-display text-2xl">Quick game</h2>
           <button type="button" className="btn px-3" aria-label="Close" onClick={onClose}>✕</button>
         </div>
-        {!connected || !online ? (
-          <p className="text-peak">{!online ? 'Quick games need internet to find songs on Spotify.' : 'Connect Spotify in Settings first.'}</p>
-        ) : (
-          <>
+        <>
             <p className="mb-3 text-sm text-dim">What did they ask for? The app builds the playlist, cards and game, then opens the DJ console with the phone-card QR showing.</p>
+            <MusicFromPicker avail={avail} source={source} onChoose={choose} disabled={!!step} />
             <div role="tablist" className="mb-3 flex flex-wrap gap-1">
               {tabs.map(([id, label]) => (
                 <button key={id} type="button" role="tab" className="chip" aria-selected={mode === id} aria-pressed={mode === id} onClick={() => setMode(id)}>{label}</button>
               ))}
             </div>
-            {mode === 'preset' && <PresetPicker mode="pick" selected={preset ? [preset.id] : []} onPick={setPreset} disabled={!!step} />}
-            {mode === 'artist' && <input aria-label="Artist" placeholder="e.g. Taylor Swift, Queen, Garth Brooks" value={artist} onChange={(e) => setArtist(e.target.value)} className="w-full" />}
-            {mode === 'text' && (
+            {mode === 'preset' && <PresetPicker mode="pick" source={source} selected={preset ? [preset.id] : []} onPick={setPreset} disabled={!!step} />}
+            {noSearch && <p className="rounded-lg border border-peak/50 bg-peak/10 px-3 py-2 text-sm">{ARTIST_NEEDS}</p>}
+            {mode === 'artist' && !noSearch && <input aria-label="Artist" placeholder="e.g. Taylor Swift, Queen, Garth Brooks" value={artist} onChange={(e) => setArtist(e.target.value)} className="w-full" />}
+            {mode === 'text' && !noSearch && (
               <div className="grid gap-1">
                 <input aria-label="Search words" placeholder="e.g. disney, yacht rock, love songs" value={text} onChange={(e) => setText(e.target.value)} className="w-full" />
                 <span className="text-xs text-peak">Keyword search — songs are a loose match. Use a category when one fits.</span>
@@ -89,8 +94,7 @@ export function QuickGame({ onClose }: { onClose(): void }) {
               <button type="button" className="btn" onClick={onClose}>Cancel</button>
               <button type="button" className="btn btn-b" disabled={!req || !!step} onClick={start}>{step ? 'Building…' : 'Start the game'}</button>
             </div>
-          </>
-        )}
+        </>
       </div>
     </div>
   );

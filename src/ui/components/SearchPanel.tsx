@@ -1,8 +1,12 @@
 import { useState } from 'react';
 import { useClean } from '../../app/cleanStore';
+import { MUSIC_FROM_LABEL, useMusicSource } from '../../app/musicFrom';
 import { useOnline } from '../../app/online';
 import { useSpotify } from '../../app/spotifyStore';
+import { useYouTubeKey } from '../../app/youtubeKey';
 import { presetQueries, type Preset } from '../../core/presets';
+import { findCategorySongs } from '../../game/findSongs';
+import { MusicFromPicker } from './MusicFromPicker';
 import { collect } from '../../spotify/collect';
 import { collectCurated, parseCurated, type CuratedLine } from '../../spotify/curated';
 import { PresetPicker } from './PresetPicker';
@@ -20,6 +24,7 @@ export function SearchPanel({ inPool, onAdd, onAddMany, onPreset }: {
 }) {
   const { api, connected } = useSpotify();
   const online = useOnline();
+  const { avail, source, choose } = useMusicSource();
   const [f, setF] = useState<SearchFilters>({});
   const [more, setMore] = useState(false);
   const [results, setResults] = useState<Song[]>([]);
@@ -64,6 +69,23 @@ export function SearchPanel({ inPool, onAdd, onAddMany, onPreset }: {
       setBusy(false);
     }
   };
+  // YouTube and the built-in lists: one batch per category (built-in lists give every song at once).
+  const runOther = async (p: Preset) => {
+    setBusy(true);
+    setErr(null);
+    try {
+      const want = source === 'yourself' ? 1000 : BATCH;
+      const songs = await findCategorySongs(source, p, want, new Set(), { spotify: api, youtubeKey: useYouTubeKey.getState().key, clean: useClean.getState().on });
+      setPaging(null);
+      setQuery(`${p.name} (${MUSIC_FROM_LABEL[source]})`);
+      setTotal(songs.length);
+      setResults(songs);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
   const run = (filters: SearchFilters) => { const q = buildSearchQuery(filters); return runQueries(q ? [q] : [], q); };
 
   return (
@@ -71,10 +93,12 @@ export function SearchPanel({ inPool, onAdd, onAddMany, onPreset }: {
       <div>
         <span className="label">Quick categories</span>
         <div className="mt-2">
-          <PresetPicker mode="pick" disabled={!online} onPick={(p) => {
+          <MusicFromPicker avail={avail} source={source} onChoose={choose} disabled={busy} />
+          <PresetPicker mode="pick" source={source} disabled={busy || (source !== 'yourself' && !online)} onPick={(p) => {
+            onPreset(p);
+            if (source !== 'spotify') return void runOther(p);
             setF(p.query ?? {});
             if (p.query?.genre || p.query?.yearFrom) setMore(true);
-            onPreset(p);
             if (p.songs) void runCurated(parseCurated(p.songs), `${p.name} (hand-picked)`);
             else void runQueries(presetQueries(p), p.name);
           }} />

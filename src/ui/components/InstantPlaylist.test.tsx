@@ -79,3 +79,25 @@ test('when one category runs short, the others make up the difference', async ()
   const pool = onDone.mock.calls[0][0];
   expect(pool.songs).toHaveLength(150);
 }, 15000);
+
+test('without Spotify, each category comes from its built-in list as a column', async () => {
+  const { useYouTubeKey } = await import('../../app/youtubeKey');
+  useYouTubeKey.setState({ key: '' });
+  const searchTracks = vi.fn();
+  useSpotify.setState({ api: { searchTracks } as never, connected: false });
+  const onDone = vi.fn();
+  render(<InstantPlaylist onDone={onDone} onClose={() => {}} />);
+  expect(screen.getByRole('button', { name: 'Play it yourself' })).toHaveAttribute('aria-pressed', 'true');
+  await userEvent.click(screen.getByRole('checkbox', { name: '80s' }));
+  await userEvent.click(screen.getByRole('tab', { name: 'Genres' }));
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Disco' }));
+  await userEvent.selectOptions(screen.getByLabelText('How many songs'), '50');
+  await userEvent.click(screen.getByRole('button', { name: /Build playlist/ }));
+  await waitFor(() => expect(onDone).toHaveBeenCalled());
+  const pool = onDone.mock.calls[0][0];
+  expect(pool.categories).toEqual(['80s', 'Disco']);
+  expect(pool.songs).toHaveLength(50);
+  for (const c of ['80s', 'Disco']) expect(pool.songs.filter((s: { categories: string[] }) => s.categories.includes(c))).toHaveLength(25);
+  expect(pool.songs.every((s: { id: string }) => s.id.startsWith('manual:'))).toBe(true);
+  expect(searchTracks).not.toHaveBeenCalled();
+});

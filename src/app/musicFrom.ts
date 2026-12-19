@@ -1,5 +1,8 @@
 import { create } from 'zustand';
 import { getSetting, setSetting } from '../db/repo';
+import { useOnline } from './online';
+import { useSpotify } from './spotifyStore';
+import { useYouTubeKey } from './youtubeKey';
 
 /** Where Quick game, Instant playlist and Quick categories get their songs. */
 export type MusicFrom = 'spotify' | 'youtube' | 'yourself';
@@ -23,3 +26,13 @@ export const useMusicFrom = create<{ saved: MusicFrom | ''; set(m: MusicFrom): P
 }));
 
 export async function loadMusicFrom() { useMusicFrom.setState({ saved: await getSetting<MusicFrom | ''>('musicFrom', '') }); }
+
+/** What the screens need: the sources on offer right now (none online-only while offline), the one in use, and a way to pick. */
+export function useMusicSource(): { avail: MusicFrom[]; source: MusicFrom; choose(m: MusicFrom): void } {
+  const connected = useSpotify((s) => s.connected);
+  const key = useYouTubeKey((s) => s.key);
+  const online = useOnline();
+  const saved = useMusicFrom((s) => s.saved);
+  const avail = availableSources({ spotify: connected && online, youtube: !!key && online });
+  return { avail, source: resolveSource(saved, avail), choose: (m) => void useMusicFrom.getState().set(m) };
+}

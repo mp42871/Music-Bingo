@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { loadYouTubeKey } from './app/youtubeKey';
+import { loadMusicFrom } from './app/musicFrom';
 import { syncThemeSetting } from './app/themes';
 import { loadExtras } from './app/extrasStore';
 import { loadCleanSetting } from './app/cleanStore';
@@ -65,6 +66,7 @@ export default function App() {
     void loadCleanSetting();
     void loadExtras();
     void loadYouTubeKey();
+    void loadMusicFrom();
     void syncThemeSetting();
     // Google Drive backup: know the settings up front and load Google's sign-in early, so End game can sign in instantly.
     void Promise.all([refreshGoogleClientId(), loadAutoBackupSetting()]).then(([, on]) => { if (on && googleConnected()) preloadGoogle(); });

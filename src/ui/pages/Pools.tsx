@@ -41,11 +41,11 @@ export default function Pools() {
             }} />
         </label>
         <button type="button" className="btn" onClick={() => create()}>Start empty</button>
-        <button type="button" className="btn" disabled={!online} title={online ? 'Build a playlist from quick categories' : 'Needs internet'} onClick={() => setInstant(true)}>Instant playlist</button>
+        <button type="button" className="btn" title="Build a playlist from quick categories" onClick={() => setInstant(true)}>Instant playlist</button>
         <button type="button" className="btn" disabled={!online} title={online ? undefined : 'Needs internet'} onClick={() => setYouTube(true)}>Import from YouTube</button>
         <button type="button" className="btn btn-a" disabled={!online} title={online ? undefined : 'Needs internet'} onClick={() => setPicking(true)}>Import from Spotify</button>
       </PageHeader>
-      {!online && <p className="mb-4 text-sm text-peak">You’re offline — importing from Spotify or YouTube needs internet. Your saved playlists still work.</p>}
+      {!online && <p className="mb-4 text-sm text-peak">You’re offline — importing from Spotify or YouTube needs internet. Your saved playlists still work, and Instant playlist can use the app’s own song lists.</p>}
       {err && <p role="alert" className="mb-4 text-deck-b">{err}</p>}
       {pools && pools.length === 0 && (
         <div className="panel p-10 text-center">
@@ -54,7 +54,7 @@ export default function Pools() {
           <p className="mb-5 text-sm text-dim">No Spotify? Import a YouTube or YouTube Music playlist, or choose <strong>Start empty</strong> → Import songs → Paste a list to type songs you’ll play yourself from any app.</p>
           <div className="flex flex-wrap justify-center gap-2">
             <button type="button" className="btn btn-a" disabled={!online} onClick={() => setPicking(true)}>Import from Spotify</button>
-            <button type="button" className="btn" disabled={!online} onClick={() => setInstant(true)}>Instant playlist from categories</button>
+            <button type="button" className="btn" onClick={() => setInstant(true)}>Instant playlist from categories</button>
           </div>
         </div>
       )}

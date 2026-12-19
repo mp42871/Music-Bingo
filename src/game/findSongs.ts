@@ -1,7 +1,7 @@
 import type { MusicFrom } from '../app/musicFrom';
 import { songKey } from '../core/io';
 import { builtinSongs, youtubeWords } from '../core/lists/builtin';
-import { presetQueries, type Preset } from '../core/presets';
+import { presetQueries, presetSize, type Preset } from '../core/presets';
 import { shuffle } from '../core/rng';
 import type { Song } from '../core/types';
 import type { SpotifyApi } from '../spotify/api';
@@ -26,6 +26,12 @@ function fresh(songs: Song[], seen: Set<string>, want: number): Song[] {
     out.push(s);
   }
   return out;
+}
+
+/** How many songs a category can give from this source, or null when there's no fixed limit. */
+export function categoryCapacity(source: MusicFrom, p: Preset, clean: boolean): number | null {
+  if (source === 'yourself') return builtinSongs(p, { clean }).length;
+  return source === 'spotify' ? presetSize(p) : null;
 }
 
 /** Up to `want` new songs for a category from the chosen source. */
