@@ -254,6 +254,33 @@ test('phones show the host’s extras: info, easy-mode glow, and tonight’s pla
   expect(await screen.findByRole('link', { name: '🎵 Save tonight’s songs on Spotify' })).toHaveAttribute('href', 'https://open.spotify.com/playlist/abc');
 });
 
+test('Game over lists the Bingo Wrapped awards, and says which this phone won', async () => {
+  open(`/join/${code}`);
+  await userEvent.click(await screen.findByRole('button', { name: 'Give me a random card' }));
+  const n = Number((await screen.findByTestId('card-number')).textContent!.replace(/\D/g, ''));
+  await fake.setExtra(code, { wrapped: [
+    { id: 'ear', emoji: '⚡', title: 'Fastest Ear', names: ['Jordan'], cards: [4999], detail: '2.4 s average over 7 songs' },
+    { id: 'overthinker', emoji: '🤔', title: 'The Overthinker', names: ['Sam'], cards: [n], detail: 'Took 4 marks back off' },
+  ] });
+  await fake.close(code);
+  const list = await screen.findByTestId('phone-wrapped');
+  expect(list).toHaveTextContent('Bingo Wrapped');
+  expect(list).toHaveTextContent('The Overthinker');
+  expect(list).toHaveTextContent('Took 4 marks back off');
+  expect(list).toHaveTextContent('Fastest Ear');
+  expect(screen.getByTestId('phone-you-won')).toHaveTextContent('You won The Overthinker!');
+});
+
+test('Game over without awards shows no Bingo Wrapped', async () => {
+  open(`/join/${code}`);
+  await userEvent.click(await screen.findByRole('button', { name: 'Give me a random card' }));
+  await screen.findByTestId('card-number');
+  await fake.close(code);
+  expect(await screen.findByText('Game over!')).toBeInTheDocument();
+  expect(screen.queryByTestId('phone-wrapped')).not.toBeInTheDocument();
+  expect(screen.queryByTestId('phone-you-won')).not.toBeInTheDocument();
+});
+
 describe('Fastest Ear', () => {
   beforeEach(async () => { (await import('./Join')).setJoinPollMs(30); });
   const cardNumber = async () => Number((await screen.findByTestId('card-number')).textContent!.replace(/\D/g, ''));

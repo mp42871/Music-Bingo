@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { gameToCsv } from '../../core/claim';
 import { cleanTitle, download } from '../../core/io';
 import { patternName } from '../../core/patterns';
+import { awardNames } from '../../core/wrapped';
 import type { Game } from '../../core/types';
 import { clearGames, deleteGame, getSetting, listGames } from '../../db/repo';
 import { cardNo } from '../components/CardGrid';
@@ -88,6 +89,14 @@ function GameDetail({ game, onDelete }: { game: Game; onDelete(): void }) {
           </div>
         ))}
       </div>
+      {!!game.wrapped?.awards.length && (
+        <div data-testid="history-wrapped" className="mb-5">
+          <h3 className="mb-2 font-semibold">Bingo Wrapped</h3>
+          <ul className="grid gap-1 text-sm">
+            {game.wrapped.awards.map((a) => <li key={a.id}>{a.emoji} <strong>{a.title}</strong> — {awardNames(a)} <span className="text-dim">· {a.detail}</span></li>)}
+          </ul>
+        </div>
+      )}
       <h3 className="mb-2 font-semibold">Songs called</h3>
       <ol className="grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-1 text-sm md:grid-cols-2">
         {game.calls.map((c, i) => {

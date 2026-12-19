@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { awardNames } from '../../core/wrapped';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { joinBackendFor } from '../../live/config';
 import { deviceId, type LiveBackend, type LiveExtra, type LiveGame } from '../../live/types';
@@ -119,7 +120,30 @@ export default function Join() {
       <div role="alert" className="rounded-2xl border-2 border-peak bg-peak/10 p-4 text-center">
         <div className="font-display text-3xl">Game over!</div>
         <p className="mt-1">The host ended “{game.title}”. Thanks for playing!</p>
+        {(() => {
+          // Bingo Wrapped: an award this phone's cards won.
+          const mine = new Set((read<Saved>(`mb.join.${code}`)?.cards ?? []).map((c) => c.number));
+          const won = (extra?.wrapped ?? []).filter((a) => a.cards.some((n) => mine.has(n)));
+          return won.length > 0 && <p data-testid="phone-you-won" className="mt-2 text-xl font-bold text-deck-a">{won.map((a) => a.emoji).join(' ')} You won {won.map((a) => a.title).join(' and ')}!</p>;
+        })()}
       </div>
+      {!!extra?.wrapped?.length && (
+        <section data-testid="phone-wrapped" className="mt-4 rounded-2xl border border-rail p-4">
+          <h2 className="font-display text-2xl"><span className="text-deck-a">Bingo</span> <span className="text-deck-b">Wrapped</span></h2>
+          <ul className="mt-2 grid gap-3">
+            {extra.wrapped.map((a) => (
+              <li key={a.id} className="flex items-start gap-3">
+                <span className="text-3xl leading-none" aria-hidden>{a.emoji}</span>
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold uppercase tracking-wide text-dim">{a.title}</div>
+                  <div className="text-xl font-bold">{awardNames(a)}</div>
+                  <div className="text-base text-dim">{a.detail}</div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {extra?.takeHome && (
         <a href={extra.takeHome} target="_blank" rel="noreferrer" className="btn btn-a mt-4 w-full py-3 text-lg">🎵 Save tonight’s songs on Spotify</a>
       )}
