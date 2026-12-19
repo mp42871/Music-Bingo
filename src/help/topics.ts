@@ -36,7 +36,8 @@ Each step has its own help below. Unfinished games appear on the Play page under
     body: `
 **⚡ Quick game** on the Play page (and on the DJ screen) makes a playlist, cards and a game from one request — a theme like “80s” or “Wedding”, an artist, or any search — in under a minute. Choose how many songs, how many cards and the card size.
 
-- It finds songs on Spotify, so it needs Spotify connected.
+- **Music from** picks where the songs come from: **Spotify**, **YouTube** (with your own key — it imports matching public playlists, about 1% of the key’s daily allowance each time) or **Play it yourself** (lists of well-known songs built into the app — no account and no internet needed). Only what you have set up is shown, and your last choice is remembered. [More](?t=play-yourself)
+- Artist and keyword requests need Spotify or YouTube; with Play it yourself, pick a category.
 - The cards are saved like any other set, so you can print them or let players use phones.
 `,
   },
@@ -98,6 +99,7 @@ Good to know:
 - Some videos (often from record labels) don’t allow playing on other websites. They’re skipped when importing; if one fails mid-game, its music file plays instead, or the DJ screen asks you to play it yourself.
 - The key is only used to read playlists and search. Importing a 100-song playlist uses well under 1% of the free daily allowance; each search uses about 1%.
 - YouTube needs internet. Offline, YouTube songs become play-it-yourself songs.
+- **Quick game, Instant playlist and quick categories** can use YouTube too: choose **YouTube** under **Music from**. Each request finds matching public playlists (about 1% of the daily allowance) and takes songs from up to three of them, skipping videos under a minute or over ten minutes.
 `,
   },
   {
@@ -107,6 +109,7 @@ No Spotify or YouTube? Type or paste your songs and play them from whatever you 
 
 - **A whole list:** open a playlist, press **Import** → **Paste a list** (one “Artist - Title” per line), then **Add without looking them up**.
 - **One song:** under **Find songs**, use **Add a song you’ll play yourself**.
+- **A whole category:** in **Quick game**, **Instant playlist** or a playlist’s quick categories, choose **Play it yourself** under **Music from**. Every category (80s, Top Country, Wedding…) has a list of well-known songs built into the app, with years where it matters, and it works offline. If you link a music folder, **Get ready for offline** matches these songs to your files so they play by themselves.
 
 During the game the DJ screen shows **Play it now in your music app** with the title and artist, and counts down the clip. Play the song; when the countdown runs out, fade it out and press **Played** (or Space). The song counts as called when you press Played, and then the next one comes up.
 
@@ -140,6 +143,8 @@ Before the event, at home with the internet on, on the laptop you’ll take:
 3. On the Play page (after picking the cards) or in the DJ screen’s **Offline** panel, press **Get ready for offline**. It links every song it can to your files, lets you pick a file for the rest (or leave them for you to play yourself), evens out the volume, saves the album art and checks the app is saved. It ends with how many songs will play by themselves.
 4. Optional, for songs without a file: on the DJ screen, press **Save call order to Spotify**, then download that playlist in the Spotify app with shuffle off and step through it in time with the game.
 
+No playlist yet? **Quick game** and **Instant playlist** still work offline with **Play it yourself** — they use the song lists built into the app.
+
 At the venue, songs with a file play with every control; the others show which song to play and wait for **Played**. If Chrome asks to read your music folder again, press **Allow** at the top of the DJ screen. Offline play is paper cards only: the phone QR code is hidden on the players’ screen while the laptop is offline. The players’ screen still works (it’s a second window on the laptop), and cards are checked by number or with the laptop’s camera.
 `,
   },
@@ -161,7 +166,7 @@ A playlist is the pool of songs your cards are made from. A 5×5 card needs 24 s
 On [Playlists](/pools):
 - **Import from Spotify** — one or several of your Spotify playlists (each becomes a category), or paste a playlist link.
 - **Import from YouTube** — a YouTube or YouTube Music playlist link. [More](?t=youtube)
-- **Instant playlist** — pick quick categories (decades, genres, themes) and it fills itself from Spotify.
+- **Instant playlist** — pick quick categories (decades, genres, themes) and it fills itself from Spotify, YouTube or the app’s own song lists (**Music from**).
 - **Start empty** — then add songs with **Find songs** or **Import**.
 - **Import file** — a bingo playlist file (.json) someone exported.
 
@@ -200,6 +205,7 @@ Turn on **Clean songs only** in [Settings](/settings) for work events, schools a
 - Searches, instant playlists and quick games skip songs Spotify marks explicit, and pick the clean version of hand-picked songs.
 - Explicit songs already in a playlist are marked **E** and left off new cards (tick **Use** to keep one anyway). **Leave out explicit songs** does the same for a whole playlist.
 - Cards you already made and games already started don’t change.
+- Songs from the app’s own lists that are marked explicit are left out too (the marks are a best guess).
 - YouTube songs and songs you add yourself can’t be checked — look over those yourself.
 `,
   },

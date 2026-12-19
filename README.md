@@ -30,6 +30,7 @@ All data stays in your browser. Use **Settings → Backup** now and then.
 
 - **YouTube / YouTube Music:** add a free YouTube Data API key in **Settings → YouTube & YouTube Music** (the steps are on that page), then **Playlists → Import from YouTube** and paste a playlist link. Videos play in YouTube's player on the DJ screen; ads may play without YouTube Premium.
 - **Play it yourself:** in a playlist, **Import → Paste a list → Add without looking them up**. During the game the DJ screen shows which song to play; play it from any app and press **Played**.
+- **Quick game, Instant playlist and quick categories** have a **Music from** choice: Spotify, YouTube (your own key; it imports matching public playlists) or **Play it yourself**, which uses lists of well-known songs built into the app for every category and works offline. Artist and keyword requests need Spotify or YouTube.
 
 ## Playing offline
 

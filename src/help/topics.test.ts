@@ -25,3 +25,14 @@ test('Bingo Wrapped has a help topic naming its four awards', () => {
   expect(t?.title).toBe('Bingo Wrapped (end-of-night awards)');
   for (const s of ['Fastest Ear', 'The Overthinker', 'Deep Cuts Legend', 'Trigger-Happy', 'NOT YET']) expect(t?.body).toContain(s);
 });
+
+test('help explains Music from: Quick game no longer needs Spotify, and categories work with YouTube or the built-in lists', () => {
+  const body = (id: string) => HELP_TOPICS.find((x) => x.id === id)!.body;
+  expect(body('quick-game')).not.toMatch(/needs Spotify connected/);
+  expect(body('quick-game')).toContain('Music from');
+  expect(body('quick-game')).toContain('Artist and keyword requests need Spotify or YouTube');
+  expect(body('play-yourself')).toContain('Music from');
+  expect(body('youtube')).toContain('Music from');
+  expect(body('offline')).toContain('Play it yourself');
+  expect(body('playlists')).not.toMatch(/fills itself from Spotify\./);
+});

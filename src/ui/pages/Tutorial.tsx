@@ -92,9 +92,9 @@ export default function Tutorial() {
         <>
           <Rich text={'A playlist is the pool of songs your cards are made from. Aim for **40–75 songs** (a 5×5 card needs at least 24).'} />
           {path === 'spotify' && <Todo text="On Playlists, **Import from Spotify** (pick one or several of your playlists — each becomes a card column) or make an **Instant playlist** from quick categories like 80s or Country." link={['/pools', 'Go to Playlists']} help="playlists" />}
-          {path === 'youtube' && <Todo text="On Playlists, press **Import from YouTube** and paste a YouTube or YouTube Music playlist link (Share → Copy link)." link={['/pools', 'Go to Playlists']} help="youtube" />}
+          {path === 'youtube' && <Todo text="On Playlists, press **Import from YouTube** and paste a YouTube or YouTube Music playlist link (Share → Copy link), or make an **Instant playlist** from quick categories with **YouTube** chosen under **Music from**." link={['/pools', 'Go to Playlists']} help="youtube" />}
           {path === 'files' && <Todo text="On Music files, select your files and make a playlist from them — or link files to songs from a playlist’s **Link music files** button." link={['/library', 'Go to Music files']} help="music-files" />}
-          {(path === 'yourself' || !path) && <Todo text="On Playlists press **Start empty**, then **Import** → **Paste a list** and paste “Artist - Title” lines; press **Add without looking them up**. Or start with our list of 40 sing-along classics." link={['/pools', 'Go to Playlists']} help="play-yourself" />}
+          {(path === 'yourself' || !path) && <Todo text="On Playlists press **Start empty**, then **Import** → **Paste a list** and paste “Artist - Title” lines; press **Add without looking them up**. Or make an **Instant playlist** from quick categories like 80s or Country with **Play it yourself** chosen — the app has its own song lists. Or start with our list of 40 sing-along classics." link={['/pools', 'Go to Playlists']} help="play-yourself" />}
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" className="btn" disabled={!!busy} onClick={starter}>Use the starter list</button>
             <span className="text-xs text-dim">“{STARTER_NAME}” — 40 songs everyone knows, played yourself from any app.</span>
