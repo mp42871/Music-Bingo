@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { phoneCard, phoneDefToPool, typedNumberProblem, type PhoneDef } from '../../core/phone';
 import { DEFAULT_STYLE } from '../../core/style';
 import { pickFreeNumber, type LiveExtra } from '../../live/types';
@@ -6,7 +6,11 @@ import { CardGrid, cardNo } from './CardGrid';
 import { phoneLine } from '../../core/ear';
 
 interface MyCard { number: number; marks: number[]; history: number[] }
-interface Saved { name: string; cards: MyCard[]; active: number }
+/** `round`: the last round this phone saw (a new clear-card round clears the cards once). */
+interface Saved { name: string; cards: MyCard[]; active: number; round?: number }
+
+/** After a BINGO claim, the button can be pressed again this long after (the server ignores repeats within 10 s). */
+const BINGO_AGAIN_MS = 10_000;
 
 const load = (key: string): Saved => {
   try { return { name: '', cards: [], active: 0, ...JSON.parse(localStorage.getItem(key) ?? '{}') }; } catch { return { name: '', cards: [], active: 0 }; }
@@ -22,7 +26,9 @@ export function PlayerCards({ def, storageKey, live, extra }: {
   /** Game extras from the host: hints, song info, recently played, easy mode. */
   extra?: LiveExtra;
   live?: {
-    taken(): Promise<number[]>; join(n: number, name: string): Promise<void>; leave(n: number): Promise<void>; claim(n: number, name: string): Promise<void>;
+    taken(): Promise<number[]>; join(n: number, name: string): Promise<void>; leave(n: number): Promise<void>;
+    /** BINGO, with the squares marked on that card (the host sees them against the right ones). */
+    claim(n: number, name: string, marks: number[]): Promise<void>;
     /** Fastest Ear: tell the host about a daub or un-daub (fire and forget). */
     daub?(n: number, cell: number, what: { song?: number; artist?: string }, on: boolean): void;
   };
@@ -34,10 +40,34 @@ export function PlayerCards({ def, storageKey, live, extra }: {
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [sentAt, setSentAt] = useState(0);
+  const [, rerender] = useState(0);
+  const [cleared, setCleared] = useState<string | null>(null);
   const pool = useMemo(() => phoneDefToPool(def), [def]);
   const songs = useMemo(() => new Map(pool.songs.map((s) => [s.id, s])), [pool]);
 
   const update = (s: Saved) => { setSaved(s); store(storageKey, s); };
+  const freeSquares = (n: number) => phoneCard(def, n).cells.map((c, i) => (c.kind === 'free' ? i : -1)).filter((i) => i >= 0);
+
+  // A new round: a clear-card round clears every card once (a phone that never saw a round keeps its daubs).
+  const round = extra?.round;
+  useEffect(() => {
+    if (!round || saved.round === round.n) return;
+    const clear = saved.round !== undefined && round.n > saved.round && !!round.fresh;
+    update({ ...saved, round: round.n, ...(clear ? { cards: saved.cards.map((c) => ({ ...c, marks: freeSquares(c.number), history: [] })) } : {}) });
+    if (clear && saved.cards.length) setCleared(`Round ${round.n} · ${round.name} — your cards have been cleared.`);
+  }); // runs after every render; returns at once when the round is already stored
+  useEffect(() => {
+    if (!cleared) return;
+    const t = setTimeout(() => setCleared(null), 10_000);
+    return () => clearTimeout(t);
+  }, [cleared]);
+  // BINGO can be pressed again 10 s after a claim: redraw when that time is up.
+  useEffect(() => {
+    const ms = sentAt + BINGO_AGAIN_MS - Date.now();
+    if (!sentAt || ms <= 0) return;
+    const t = setTimeout(() => rerender((x) => x + 1), ms + 20);
+    return () => clearTimeout(t);
+  }, [sentAt]);
 
   const addCard = async (n: number | null) => {
     setBusy(true); setErr(null);
@@ -75,6 +105,7 @@ export function PlayerCards({ def, storageKey, live, extra }: {
     const on = mine.marks.includes(i);
     setMine({ ...mine, marks: on ? mine.marks.filter((x) => x !== i) : [...mine.marks, i], history: [...mine.history, i] });
     report(i, !on);
+    setCleared(null);
     navigator.vibrate?.(12);
   };
   const undo = () => {
@@ -114,12 +145,12 @@ export function PlayerCards({ def, storageKey, live, extra }: {
     setErr(null);
     if (!live) { setSentAt(Date.now()); setMsg(`Shout BINGO and show the host card ${cardNo(mine.number)}!`); return; }
     try {
-      await live.claim(mine.number, saved.name);
+      await live.claim(mine.number, saved.name, mine.marks);
       setSentAt(Date.now());
       setMsg(`Sent! The host is checking card ${cardNo(mine.number)}.`);
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
   };
-  const recentlySent = Date.now() - sentAt < 15_000;
+  const recentlySent = Date.now() - sentAt < BINGO_AGAIN_MS;
 
   const picker = (
     <div className="panel grid gap-3 p-4">
@@ -143,6 +174,8 @@ export function PlayerCards({ def, storageKey, live, extra }: {
   return (
     <>
       {err && <p role="alert" className="rounded-lg border border-deck-b/50 bg-deck-b/10 px-3 py-2">{err}</p>}
+      {cleared && <p role="status" className="rounded-lg border border-ok/40 bg-ok/10 px-3 py-2 text-center font-bold">{cleared}</p>}
+      {round && !cleared && <p data-testid="phone-round" className="text-center font-display text-lg text-deck-a">Round {round.n} · {round.name}</p>}
       {(saved.cards.length === 0 || adding) ? picker : (
         <>
           <div role="tablist" aria-label="Your cards" className="flex flex-wrap items-center gap-1">

@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import Join from './Join';
@@ -302,5 +302,72 @@ describe('Fastest Ear', () => {
     expect(screen.getAllByRole('gridcell')[0]).toHaveAttribute('data-marked', 'true');
     expect(fake.daub).toHaveBeenCalled();
     expect(screen.queryByText(/setup script/)).not.toBeInTheDocument();
+  });
+});
+
+describe('rounds and BINGO', () => {
+  beforeEach(async () => { (await import('./Join')).setJoinPollMs(30); });
+  const marked = () => screen.getAllByRole('gridcell').map((c) => c.getAttribute('data-marked') === 'true');
+
+  test('shows the round and pattern', async () => {
+    await fake.setExtra(code, { round: { n: 2, name: 'Four corners' } });
+    open(`/join/${code}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Give me a random card' }));
+    expect(await screen.findByTestId('phone-round')).toHaveTextContent('Round 2 · Four corners');
+  });
+
+  test('a clear-card round clears the cards once', async () => {
+    await fake.setExtra(code, { round: { n: 1, name: 'Single line' } });
+    open(`/join/${code}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Give me a random card' }));
+    await screen.findByText('Round 1 · Single line');
+    await userEvent.click(screen.getAllByRole('gridcell')[0]);
+    await userEvent.click(screen.getAllByRole('gridcell')[1]);
+    expect(marked().slice(0, 2)).toEqual([true, true]);
+    await fake.setExtra(code, { round: { n: 2, name: 'Four corners', fresh: true } });
+    expect(await screen.findByText('Round 2 · Four corners — your cards have been cleared.')).toBeInTheDocument();
+    expect(marked().slice(0, 2)).toEqual([false, false]);
+    await userEvent.click(screen.getAllByRole('gridcell')[0]);
+    cleanup();
+    open(`/join/${code}`);
+    await screen.findByText('Round 2 · Four corners');
+    await new Promise((r) => setTimeout(r, 100)); // a few polls
+    expect(marked()[0]).toBe(true);
+  });
+
+  test('a phone with no stored round keeps its daubs', async () => {
+    open(`/join/${code}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Give me a random card' }));
+    await userEvent.click((await screen.findAllByRole('gridcell'))[0]);
+    await userEvent.click(screen.getAllByRole('gridcell')[1]);
+    await fake.setExtra(code, { round: { n: 2, name: 'Four corners', fresh: true } });
+    await screen.findByText('Round 2 · Four corners');
+    expect(marked().slice(0, 2)).toEqual([true, true]);
+    expect(screen.queryByText(/your cards have been cleared/)).not.toBeInTheDocument();
+  });
+
+  test('BINGO sends the squares the phone has marked', async () => {
+    open(`/join/${code}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Give me a random card' }));
+    await userEvent.click((await screen.findAllByRole('gridcell'))[0]);
+    await userEvent.click(screen.getAllByRole('gridcell')[1]);
+    await userEvent.click(screen.getByRole('button', { name: 'BINGO!' }));
+    await waitFor(() => expect(fake.claims).toHaveLength(1));
+    expect(fake.claims[0].marks).toEqual(expect.arrayContaining([0, 1]));
+  });
+
+  test('BINGO can be pressed again after 10 seconds', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      open(`/join/${code}`);
+      await user.click(await screen.findByRole('button', { name: 'Give me a random card' }));
+      await user.click(await screen.findByRole('button', { name: 'BINGO!' }));
+      await waitFor(() => expect(screen.getByRole('button', { name: 'BINGO!' })).toBeDisabled());
+      await act(async () => { vi.advanceTimersByTime(9_000); });
+      expect(screen.getByRole('button', { name: 'BINGO!' })).toBeDisabled();
+      await act(async () => { vi.advanceTimersByTime(1_100); });
+      expect(screen.getByRole('button', { name: 'BINGO!' })).toBeEnabled();
+    } finally { vi.useRealTimers(); }
   });
 });
