@@ -36,3 +36,11 @@ test('help explains Music from: Quick game no longer needs Spotify, and categori
   expect(body('offline')).toContain('Play it yourself');
   expect(body('playlists')).not.toMatch(/fills itself from Spotify\./);
 });
+
+test('Table vs Table has a help topic', () => {
+  const t = HELP_TOPICS.find((x) => x.id === 'tables');
+  expect(t?.group).toBe('Phones (live play)');
+  expect(t?.title).toBe('Table vs Table (teams on phones)');
+  for (const s of ['How people play', '6×6', '7×7', 'Start a table', 'up to 6 phones', 'Clear the board for everyone at this table?']) expect(t?.body).toContain(s);
+  expect(HELP_TOPICS.find((x) => x.id === 'start-game')!.body).toContain('?t=tables');
+});

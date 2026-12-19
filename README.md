@@ -19,12 +19,17 @@ New hosts can open **Help → Start the tutorial** in the app for a guided first
 - **Claim check.** Type or scan the card number to get a VALID or NOT YET result, including which song completed the bingo. You can record winners and prizes.
 - **Players' screen.** A second window to put on a TV or projector. It shows the song count, a countdown, the current pattern, an optional reveal of each song, and the phone-card QR code.
 - **Phone cards (live play).** Players scan a QR code or type a game code, get a card (or enter their paper card's number), tap to daub and press BINGO — the claim appears on the DJ screen already checked, and **Check card** shows the squares they marked against the songs played (✓ / ✗ / ○). BINGO can be pressed again after 10 seconds. Built in, no setup; you can use your own Supabase project instead (re-run its setup script after updates).
+- **Table vs Table.** Teams of up to 6 phones share one 6×6 or 7×7 board under a table name; any teammate can daub, and the table calls BINGO together. See below.
 - **Phone remote.** Press **📱 Remote** on the DJ screen and scan the code: your phone plays, pauses, skips, seeks 10 s, changes the volume, mutes, talks over, gives hints, and checks and records winning cards while the DJ screen keeps playing the music. Needs internet on both.
 - **Optional extras.** Winner confetti and fanfare, prizes per round, recently played songs, a tie-breaker draw, info and easy mode on phones, Fastest Ear races on phones (the quickest daub of each song shown between songs), Bingo Wrapped end-of-night awards for phone players (Fastest Ear, The Overthinker, Deep Cuts Legend and Trigger-Happy, as slides on the players' screen and a list on phones), and a "tonight's playlist" QR at the end. All off until turned on in Settings.
 - **App themes.** 17 looks for the app and players' screen, including one per decade.
 - **History.** Every game is saved with each song called, timestamps and winners. You can reprint cards, export CSV or JSON, and back up or restore everything.
 
 All data stays in your browser. Use **Settings → Backup** now and then.
+
+## Table vs Table
+
+A team game for phones. When you start a game, set **How people play** to **Table vs Table** and pick a **6×6** or **7×7** board (6×6 needs 36 songs; 7×7 needs 48 with a free middle, 49 without). The first phone at each table names it with **Start a table**; teammates join it from the list — up to 6 phones a table and 100 tables a game. The table shares one board: any teammate can daub a square and everyone at the table sees it, **Clear card** clears it for the whole table, and **BINGO!** sends the table's claim to the DJ screen ("BINGO! The Ear Worms — table #5123"). The DJ screen counts tables and phones and lists who's at each table; rounds use their pattern scaled to the big board, and Fastest Ear and Bingo Wrapped count each table as one player. Needs the internet; nothing to print. Boards are saved on the live-play server, so if you use your own Supabase project, re-run its setup script.
 
 ## Playing without Spotify
 

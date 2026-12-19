@@ -276,6 +276,7 @@ On [Play](/), under **Start a game**:
 - **Game name** and **Card set**.
 - **Rounds** — plan the whole game up front. Each round has a pattern: Single line, Two lines, Four corners, Letters X / T / L, Plus sign, Picture frame, Small or Large diamond, Blackout (full card), or a **Custom pattern** you draw. From round 2, choose **Keep marks** or **Clear cards** (see [Rounds and patterns](?t=rounds)). **Add a round** adds another; ✕ removes one. The next game starts with the same plan.
 - **Aim for the first bingo around song …** — arranges the order so the first card completes around that song (optional).
+- **How people play** — **Cards** (printed cards and phone cards, as usual) or **Table vs Table**, where teams share one big board on their phones. See [Table vs Table](?t=tables).
 - **Clip and break settings** — clip length, break between songs, where each clip starts (**Random spot**, **Fixed time** or **Song start**), fades, **Music source**, **Play next song automatically**, and **Hide song titles on my screen until revealed**. Save your usual choice in Settings → **Game defaults**.
 
 Then **Open the DJ console**.
@@ -446,7 +447,33 @@ Phones keep working through short connection drops, follow you to the next game 
 
 With [Fastest Ear](?t=extras) on, phones also race to daub each song — the quickest is shown on the players’ screen between songs.
 
+For teams sharing one big board, start the game as [Table vs Table](?t=tables).
+
 Limits: one phone per card, up to 8 cards per phone and 300 players per game. Live games are removed after 2 days.
+`,
+  },
+  {
+    id: 'tables', group: 'Phones (live play)', title: 'Table vs Table (teams on phones)',
+    body: `
+Teams play together: everyone at a table joins one name on their phones and shares one big board. Anyone at the table can daub a square, and every phone at that table sees it straight away — so the arguing about who sang that one-hit wonder happens out loud.
+
+**Starting one.** On [Play](/), under **Start a game**, set **How people play** to **Table vs Table**, then pick a **Board size**:
+- **6×6** needs 36 songs in the card set.
+- **7×7** needs 48 songs with a free middle square, or 49 without.
+
+Sizes the card set can’t fill are greyed out, with how many songs it’s short. Boards draw from the whole playlist (column headers don’t carry over). There’s nothing to print. Table vs Table needs the internet; offline games are paper cards only.
+
+**At the tables.** Players join the game as usual (QR code or game code). The first phone at each table types a name and presses **Start a table**; teammates pick that name from the list and join it — up to 6 phones per table, and up to 100 tables per game. A name that’s already taken says so: join that table, or pick another name.
+
+On the phone:
+- Tap a square to daub it for the whole table. **Undo** takes back that phone’s own last taps.
+- **Clear card** asks “Clear the board for everyone at this table?” first.
+- **BINGO!** sends the table’s board to you, already checked. It works again after 10 seconds.
+- **Leave table** goes back to the list. A phone that’s closed or reloaded goes back to its table.
+
+**On your DJ screen.** The live chip counts tables and phones (“Live: 4821 · 6 tables · 23 phones”), and **Tables** lists who’s at each. Claims read “BINGO! The Ear Worms — table #5123”, **Tables with bingo** lists tables by name, and **Record winner** records the table’s name. Each round uses its pattern, scaled up to the big board; **Clear cards** rounds clear every table’s board.
+
+[Fastest Ear](?t=extras) and [Bingo Wrapped](?t=wrapped) treat each table as one player.
 `,
   },
   {

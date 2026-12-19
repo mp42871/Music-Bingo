@@ -112,6 +112,7 @@ export default function Tutorial() {
 - **Printed cards:** from **Saved card sets**, press print. In the print dialog turn on **Background graphics** and set **Margins** to **None**. [Printing help](?t=print)
 - **Phones:** nothing to print — players scan the QR code on the players’ screen once the game is open. [Phone help](?t=phones)
 - Mix both: print a few, and put up the **Phone QR poster** for everyone else.
+- Teams? Pick **Table vs Table** when you start the game — no printing at all. [Table vs Table help](?t=tables)
 `} />,
     },
     {
