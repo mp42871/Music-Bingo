@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { getSetting, setSetting } from '../db/repo';
+import type { AwardId } from '../core/wrapped';
 
 /** Optional game extras — every one starts off; the host turns on the ones they want in Settings. */
 export interface Extras {
@@ -21,10 +22,14 @@ export interface Extras {
   tieBreaker: boolean;
   /** Live play: time how fast phones daub each song; the quickest shows on the players' screen. */
   fastestEar: boolean;
+  /** At the end: awards from what the phones did (Bingo Wrapped), on the players’ screen and phones. */
+  wrapped: boolean;
+  /** Bingo Wrapped awards the host switched off (all on to start). */
+  wrappedOff: AwardId[];
 }
 
 export const NO_EXTRAS: Extras = {
-  celebrate: false, fanfare: false, prizes: false, recentScreen: false, phoneInfo: false, easyMode: false, takeHome: false, tieBreaker: false, fastestEar: false,
+  celebrate: false, fanfare: false, prizes: false, recentScreen: false, phoneInfo: false, easyMode: false, takeHome: false, tieBreaker: false, fastestEar: false, wrapped: false, wrappedOff: [],
 };
 
 export const useExtras = create<{ extras: Extras; set(p: Partial<Extras>): Promise<void> }>((set, get) => ({

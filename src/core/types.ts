@@ -1,4 +1,5 @@
 import type { EarRecord } from './ear';
+import type { Wrapped } from './wrapped';
 export interface Song {
   id: string; uri: string; title: string; artist: string; album: string;
   year?: number; durationMs: number; artUrl?: string; displayTitle?: string;
@@ -106,6 +107,10 @@ export interface Game {
   ears?: EarRecord[];
   /** The rounds planned for this game; index 0 is round 1. */
   roundPlan?: PlannedRound[];
+  /** Bingo Wrapped: each phone claim that came back NOT YET (by claim id). */
+  notYet?: { id: string; card: number }[];
+  /** Bingo Wrapped: the awards made when the game ended. */
+  wrapped?: Wrapped;
 }
 export interface ResumePoint { songId: string; positionMs: number; clipElapsedMs: number; clipStartMs: number }
 export interface AudioFile {

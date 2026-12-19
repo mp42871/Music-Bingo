@@ -100,6 +100,28 @@ test('a song that plays starts a race; the clip ending judges it', async () => {
   } finally { ch.close(); }
 });
 
+test('with only Bingo Wrapped on, songs race and are kept, but nothing shows', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  const code = await setup({ wrapped: true });
+  const c = await jordan(code);
+  const msgs: AudienceMessage[] = [];
+  const ch = openChannel()!;
+  ch.onmessage = (e) => msgs.push(e.data as AudienceMessage);
+  try {
+    await useGame.getState().ctrl!.togglePause();
+    await stepsDone(`start:${indexOf(first)}`);
+    t = 2600;
+    await daub(code, c);
+    vi.setSystemTime(Date.now() + 31_000);
+    useGame.getState().ctrl!.tick();
+    await judged();
+    expect(useGame.getState().game!.ears).toHaveLength(1);
+    expect(liveExtra().ear).toEqual({});
+    await vi.waitFor(() => expect(msgs.length).toBeGreaterThan(0));
+    expect(msgs.some((m) => m.ear)).toBe(false);
+  } finally { ch.close(); }
+});
+
 test('off by default: no race, and phones aren’t asked for daubs', async () => {
   const code = await setup({});
   await jordan(code);

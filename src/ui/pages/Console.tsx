@@ -329,8 +329,8 @@ export default function Console() {
             </label>
             {currentHints.length > 0 && <p className="w-full text-dim">On screen: {currentHints.join(' · ')}</p>}
             {extras.fastestEar && (game.settings.screenShows ?? 'none') !== 'none' && <p className="w-full text-dim">Fastest Ear waits while the players’ screen shows the song.</p>}
-            {ear.last && <p className="w-full font-semibold text-deck-a">{djLine(ear.last.results)}</p>}
-            {ear.error && <p role="alert" className="w-full text-peak">Fastest Ear: {ear.error}</p>}
+            {extras.fastestEar && ear.last && <p className="w-full font-semibold text-deck-a">{djLine(ear.last.results)}</p>}
+            {ear.error && <p role="alert" className="w-full text-peak">{extras.fastestEar ? 'Fastest Ear' : 'Bingo Wrapped'}: {ear.error}</p>}
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-dim">
             <span>Space play/pause</span><span>→ next</span><span>← previous</span><span>R replay</span><span>M mute</span><span>T talk over</span><span>↑↓ volume</span>

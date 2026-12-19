@@ -12,10 +12,11 @@ let judgeDelayMs = 1500;
 /** Tests judge at once. */
 export function setJudgeDelayMs(ms: number) { judgeDelayMs = ms; }
 
-/** Whether songs race right now (Game extras → Fastest Ear, live play, online, nothing on screen gives songs away). */
+/** Whether songs race right now (Game extras → Fastest Ear or Bingo Wrapped, live play, online, nothing on screen gives songs away). */
 export function earEnabled(): boolean {
   const s = useGame.getState();
-  return !!useExtras.getState().extras.fastestEar && !!s.live.code && useNet.getState().online
+  const ex = useExtras.getState().extras;
+  return (!!ex.fastestEar || !!ex.wrapped) && !!s.live.code && useNet.getState().online
     && !!s.game && s.game.status !== 'finished' && (s.game.settings.screenShows ?? 'none') === 'none';
 }
 

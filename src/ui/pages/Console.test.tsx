@@ -864,11 +864,29 @@ describe('Fastest Ear', () => {
 
   test('the DJ screen shows the latest result, and a problem once', async () => {
     const { useEar } = await import('../../game/earState');
+    const { useExtras, NO_EXTRAS } = await import('../../app/extrasStore');
+    useExtras.setState({ extras: { ...NO_EXTRAS, fastestEar: true } });
     await setup();
     act(() => useEar.setState({ last: { songId: 's0', at: Date.now(), results: [{ card: 5001, name: 'Jordan', device: 'a', ms: 1600 }, { card: 7, name: 'Sam', device: 'b', ms: 2000 }] } }));
     expect(await screen.findByText('⚡ Fastest Ear: Jordan 1.6s · 2 spotted it')).toBeInTheDocument();
     act(() => useEar.setState({ error: 'Live play needs the newest setup script — copy it from Settings → Live play and run it again in Supabase → SQL Editor.' }));
     expect(await screen.findByText(/Fastest Ear: Live play needs the newest setup script/)).toBeInTheDocument();
+  });
+
+  test('the Fastest Ear line shows only with Fastest Ear on', async () => {
+    const { useEar } = await import('../../game/earState');
+    const { useExtras, NO_EXTRAS } = await import('../../app/extrasStore');
+    const last = { songId: 's0', at: Date.now(), results: [{ card: 1, name: 'Jordan', device: 'd', ms: 1600 }] };
+    useExtras.setState({ extras: { ...NO_EXTRAS, wrapped: true } });
+    await setup();
+    act(() => useEar.setState({ last }));
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(screen.queryByText(/⚡ Fastest Ear: Jordan 1.6s/)).not.toBeInTheDocument();
+    act(() => useEar.setState({ error: 'Couldn’t reach live play.' }));
+    expect(await screen.findByText('Bingo Wrapped: Couldn’t reach live play.')).toBeInTheDocument();
+    act(() => useExtras.setState({ extras: { ...NO_EXTRAS, fastestEar: true } }));
+    expect(await screen.findByText('⚡ Fastest Ear: Jordan 1.6s · 1 spotted it')).toBeInTheDocument();
+    expect(screen.getByText('Fastest Ear: Couldn’t reach live play.')).toBeInTheDocument();
   });
 
   test('with the song on the players’ screen, the DJ screen says Fastest Ear is waiting', async () => {

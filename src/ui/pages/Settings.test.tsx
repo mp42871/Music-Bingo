@@ -118,6 +118,22 @@ test('every game extra starts off and can be switched on', async () => {
   useExtras.setState({ extras: NO_EXTRAS });
 });
 
+test('Bingo Wrapped is off to start; turning it on shows its four awards, all on', async () => {
+  render(<MemoryRouter><Settings /></MemoryRouter>);
+  const wrapped = await screen.findByRole('switch', { name: 'Bingo Wrapped' });
+  expect(wrapped).toHaveAttribute('aria-checked', 'false');
+  expect(screen.queryByRole('switch', { name: 'Deep Cuts Legend' })).not.toBeInTheDocument();
+  await userEvent.click(wrapped);
+  for (const name of ['Fastest Ear award', 'The Overthinker', 'Deep Cuts Legend', 'Trigger-Happy']) {
+    expect(await screen.findByRole('switch', { name })).toHaveAttribute('aria-checked', 'true');
+  }
+  await userEvent.click(screen.getByRole('switch', { name: 'Deep Cuts Legend' }));
+  const { useExtras, NO_EXTRAS } = await import('../../app/extrasStore');
+  expect(useExtras.getState().extras.wrappedOff).toEqual(['deepCuts']);
+  expect(screen.getByRole('switch', { name: 'Deep Cuts Legend' })).toHaveAttribute('aria-checked', 'false');
+  useExtras.setState({ extras: NO_EXTRAS });
+});
+
 test('YouTube key saves and can be tested', async () => {
   const fetch = vi.fn(async (url: string) => new Response(JSON.stringify(url.includes('/search') ? { items: [] } : { items: [] }), { status: 200 }));
   vi.stubGlobal('fetch', fetch);

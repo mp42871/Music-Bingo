@@ -439,6 +439,13 @@ export const useGame = create<GameStore>((set, get) => ({
             missing: r ? missingCount(r.result.marked, r.masks) : null,
           };
           set((s2) => ({ live: { ...s2.live, claims: [...s2.live.claims.filter((x) => x.id !== c.id), view] } }));
+          // Bingo Wrapped: each claim that came back NOT YET counts once for Trigger-Happy.
+          const g = get().game;
+          if (r && !r.result.valid && useExtras.getState().extras.wrapped && g && !g.notYet?.some((x) => x.id === c.id)) {
+            const next = { ...g, notYet: [...(g.notYet ?? []), { id: c.id, card: c.cardNumber }] };
+            set({ game: next });
+            void saveSafe(next);
+          }
           broadcast();
         },
       });
@@ -583,6 +590,8 @@ export function liveExtra(): LiveExtra {
   if (ex.fastestEar) {
     const last = useEar.getState().last;
     out.ear = last ? { last: { at: last.at, cards: Object.fromEntries(last.results.map((r, i) => [String(r.card), [r.ms, i + 1] as [number, number]])) } } : {};
+  } else if (ex.wrapped) {
+    out.ear = {}; // Bingo Wrapped: phones report their taps, but show no times
   }
   if (game.takeHomeUrl) out.takeHome = game.takeHomeUrl;
   return out;
