@@ -128,13 +128,17 @@ test('Leave table goes back to the list', async () => {
 
 test('a re-read replaces the phone’s board with the saved one', async () => {
   // No pushed changes, and this phone's taps never reach the server: only the re-read can put it right.
-  const { ui } = phone('d1', { watch: () => () => {}, mark: async () => {} });
+  // Reads wait until the tap has been seen on screen, so a quick re-read can't replace it before the first check.
+  let release!: () => void;
+  const gate = new Promise<void>((r) => { release = r; });
+  const { ui } = phone('d1', { watch: () => () => {}, mark: async () => {}, marks: async (n) => { await gate; return fake.tableMarks(code, n); } });
   await startTable(ui);
   await userEvent.click(cell(ui, 7));
   expect(cell(ui, 7)).toHaveAttribute('data-marked', 'true');
   const n = (await fake.tables(code))[0].number;
   await fake.joinTable(code, n, '', 'd2');
   await fake.markTable(code, n, 9, true, {}, 'd2');
+  release();
   await waitFor(() => expect(cell(ui, 9)).toHaveAttribute('data-marked', 'true'));
   expect(cell(ui, 7)).toHaveAttribute('data-marked', 'false');
 });
