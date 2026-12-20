@@ -65,7 +65,10 @@ export function ClaimChecker({ game, cardSet, initial, marks, onGameChange, onRe
     const n = parseInt(t.replace(/\D/g, ''), 10); setNum(Number.isNaN(n) ? null : n); setSaved(false);
   }, []);
 
-  const uncalled = res ? res.card.cells.map((c, i) => !res.result.marked[i] && c.kind !== 'free') : undefined;
+  // With a phone's marks, the card looks like the player's phone: the squares they marked glow (✓ ✗ ○ compare them with the songs played).
+  // Without, the songs played glow.
+  const shown = res ? (cmp ? res.card.cells.map((c, i) => c.kind === 'free' || claimMarks!.includes(i)) : res.result.marked) : undefined;
+  const uncalled = res ? res.card.cells.map((c, i) => !res.result.marked[i] && !shown![i] && c.kind !== 'free') : undefined;
 
   return (
     <div className="grid gap-4">
@@ -85,7 +88,7 @@ export function ClaimChecker({ game, cardSet, initial, marks, onGameChange, onRe
           <div className="grid w-full max-w-xl gap-2 self-start">
             <div className="aspect-square w-full">
               <CardGrid card={res.card} layout={cardSet.layout} songsById={songs} style={{ ...DEFAULT_STYLE, ...cardSet.style, inkSaver: false, showArt: false, theme: 'neon', accent: '', background: '' }}
-                marked={res.result.marked} highlightMask={res.result.winningMask} uncalled={uncalled} compare={cmp?.cells} />
+                marked={shown} highlightMask={res.result.winningMask} uncalled={uncalled} compare={cmp?.cells} />
             </div>
             {cmp && (
               <div className="panel grid gap-1 p-3" data-testid="claim-marks">
@@ -117,7 +120,9 @@ export function ClaimChecker({ game, cardSet, initial, marks, onGameChange, onRe
                 {(saved || already) && <p className="text-sm text-ok" role="status">Recorded for round {game.rounds.length}.</p>}
               </div>
             )}
-            <p className="text-xs text-dim">Glowing squares were called. Faded squares haven’t played yet.</p>
+            <p className="text-xs text-dim">{cmp
+              ? `Glowing squares are the ones ${(num !== null && names?.[num]) || 'the player'} marked, as on their phone.`
+              : 'Glowing squares were called. Faded squares haven’t played yet.'}</p>
           </div>
         </div>
       )}

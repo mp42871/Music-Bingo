@@ -460,7 +460,9 @@ export const useGame = create<GameStore>((set, get) => ({
             ...c, valid: !!r?.result.valid, atCall: r?.result.firstValidAtCall ?? null,
             missing: r ? missingCount(r.result.marked, r.masks) : null,
           };
-          set((s2) => ({ live: { ...s2.live, claims: [...s2.live.claims.filter((x) => x.id !== c.id), view] } }));
+          // One claim per card: a newer BINGO from the same card replaces the older one, so Check card shows its latest marks.
+          if (st.live.claims.some((x) => x.cardNumber === c.cardNumber && x.id !== c.id && x.at > c.at)) return;
+          set((s2) => ({ live: { ...s2.live, claims: [...s2.live.claims.filter((x) => x.id !== c.id && x.cardNumber !== c.cardNumber), view] } }));
           // Bingo Wrapped: each claim that came back NOT YET counts once for Trigger-Happy.
           const g = get().game;
           if (r && !r.result.valid && useExtras.getState().extras.wrapped && g && !g.notYet?.some((x) => x.id === c.id)) {
@@ -633,7 +635,11 @@ export function liveExtra(): LiveExtra {
   // Phones always know the round: its number, pattern, and whether the cards started clear.
   // Phones that missed a clear-card round (put away, or offline) still clear when they see a later one.
   const cleared = game.rounds.findLastIndex((x) => x.clear) + 1;
-  const out: LiveExtra = { round: { n: game.rounds.length || 1, name: r ? patternName(r.patternId) : patternName('line'), ...(r?.clear ? { fresh: true as const } : {}), ...(cleared ? { cleared } : {}) } };
+  const pattern = r?.patternId ?? 'line';
+  const out: LiveExtra = { round: {
+    n: game.rounds.length || 1, name: patternName(pattern), pattern, ...(pattern === 'custom' && r?.customMask ? { custom: r.customMask } : {}),
+    ...(r?.clear ? { fresh: true as const } : {}), ...(cleared ? { cleared } : {}),
+  } };
   if (ex.phoneInfo) {
     const cur = cs.currentId ? songs.get(cs.currentId) : undefined;
     const se = songExtras(game, cs, cur, hintLevel);

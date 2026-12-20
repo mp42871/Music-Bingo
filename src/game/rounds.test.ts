@@ -46,7 +46,7 @@ test('a clear-card round brings every song back and counts only its own songs', 
   expect(g.rounds[1].clear).toBe(true);
   expect(st().ctrl!.upcoming()).toEqual(expect.arrayContaining([a, b]));
   expect(liveCalls(g)).toHaveLength(0);
-  expect(liveExtra().round).toEqual({ n: 2, name: 'Single line', fresh: true, cleared: 2 });
+  expect(liveExtra().round).toEqual({ n: 2, name: 'Single line', pattern: 'line', fresh: true, cleared: 2 });
   expect((await repo.getGame('g1'))!.rounds[1].clear).toBe(true);
 });
 
@@ -67,7 +67,7 @@ test('a keep-marks round keeps the song list going', async () => {
   expect(st().ctrl).toBe(ctrl);
   expect(st().game!.callOrder).toEqual(order);
   expect(st().game!.rounds[1].clear).toBeUndefined();
-  expect(liveExtra().round).toEqual({ n: 2, name: 'Two lines' });
+  expect(liveExtra().round).toEqual({ n: 2, name: 'Two lines', pattern: 'twoLines' });
 });
 
 test('starting a round that differs from the plan updates the plan', async () => {
@@ -91,7 +91,7 @@ test('a keep-marks round after a clear-card round tells phones which round clear
   await st().startRound('line', undefined, true);
   await st().endRound([]);
   await st().startRound('twoLines');
-  expect(liveExtra().round).toEqual({ n: 3, name: 'Two lines', cleared: 2 });
+  expect(liveExtra().round).toEqual({ n: 3, name: 'Two lines', pattern: 'twoLines', cleared: 2 });
 });
 
 test('a double tap on Start next round starts the planned round once', async () => {
@@ -128,4 +128,13 @@ test('Easy mode lights only the clear-card round’s songs', async () => {
   await st().ctrl!.togglePause();
   await vi.waitFor(() => expect(st().game!.calls).toHaveLength(3));
   expect(liveExtra().called).toHaveLength(1);
+});
+
+test('phones get the round’s pattern, with a custom pattern’s squares', async () => {
+  await setup({ rounds: [{ patternId: 'fourCorners', winners: [], startCall: 0 }] });
+  expect(liveExtra().round).toMatchObject({ n: 1, name: 'Four corners', pattern: 'fourCorners' });
+  expect(liveExtra().round).not.toHaveProperty('custom');
+  await st().endRound([]);
+  await st().startRound('custom', [0, 6, 12, 18, 24]);
+  expect(liveExtra().round).toMatchObject({ n: 2, pattern: 'custom', custom: [0, 6, 12, 18, 24] });
 });

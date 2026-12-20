@@ -43,3 +43,13 @@ test('4×4 and 5×5 diamonds and plus signs are unchanged', () => {
   expect(masksFor('plus', 5)).toEqual([[2, 7, 10, 11, 12, 13, 14, 17, 22]]);
   expect(masksFor('smallDiamond', 5)).toEqual([[7, 11, 12, 13, 17]]);
 });
+
+test('patternMade: marks make a shape, free squares count, and an unknown pattern never locks BINGO', async () => {
+  const { patternMade } = await import('./patterns');
+  const marked = (idx: number[], n = 25) => Array.from({ length: n }, (_, i) => idx.includes(i));
+  expect(patternMade(marked([0, 4, 20]), 5, 'fourCorners')).toBe(false);
+  expect(patternMade(marked([0, 4, 20, 24]), 5, 'fourCorners')).toBe(true);
+  expect(patternMade(marked([0, 1, 2, 3, 4, 5], 36), 6, 'line')).toBe(true);
+  expect(patternMade(marked([0, 6, 18, 24]), 5, 'custom', [0, 6, 18, 24])).toBe(true);
+  expect(patternMade(marked([]), 5, 'somethingNew')).toBe(true);
+});

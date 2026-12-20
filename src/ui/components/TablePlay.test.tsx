@@ -165,3 +165,19 @@ test('a reload goes straight back to the table', async () => {
   await waitFor(() => expect(cell(again.ui, 5)).toHaveAttribute('data-marked', 'true'));
   expect(again.ui.getByRole('heading', { name: 'Ear Worms' })).toBeInTheDocument();
 });
+
+test('BINGO waits until the table’s board makes the round’s pattern', async () => {
+  const { container } = render(<TablePlay def={def} extra={{ round: { n: 1, name: 'Single line', pattern: 'line' } }} storageKey={`mb.join.${code}.d1`} api={api('d1')} />);
+  const ui = within(container as HTMLElement);
+  await startTable(ui);
+  const bingo = ui.getByRole('button', { name: 'BINGO!' });
+  expect(bingo).toBeDisabled();
+  expect(ui.getByText('Mark this round’s pattern (Single line) to call BINGO.')).toBeInTheDocument();
+  for (const i of [0, 1, 2, 3, 4]) await userEvent.click(cell(ui, i));
+  expect(bingo).toBeDisabled(); // 6×6: a line is six squares
+  // A teammate marks the last square of the top row.
+  const n = (await fake.tables(code))[0].number;
+  await fake.joinTable(code, n, '', 'd2');
+  await act(async () => { await fake.markTable(code, n, 5, true, {}, 'd2'); });
+  await waitFor(() => expect(bingo).toBeEnabled());
+});

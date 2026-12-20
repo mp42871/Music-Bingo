@@ -77,8 +77,9 @@ test('a table’s BINGO is checked on its 7×7 board', async () => {
   const g = useGame.getState().game!;
   useGame.setState({ game: { ...g, calls: row.map((songId, i) => ({ songId, at: i + 1 })) } });
   await fake.claimTable(code, n, 'd1');
-  await vi.waitFor(() => expect(useGame.getState().live.claims).toHaveLength(2));
-  expect(useGame.getState().live.claims[1]).toMatchObject({ valid: true, atCall: 7 });
+  // The newer claim replaces the older one, so Check card shows the board as it is now.
+  await vi.waitFor(() => expect(useGame.getState().live.claims[0]).toMatchObject({ valid: true, atCall: 7 }));
+  expect(useGame.getState().live.claims).toHaveLength(1);
 });
 
 test('a clear-card round clears every table’s board', async () => {

@@ -397,6 +397,44 @@ describe('rounds and BINGO', () => {
     expect(fake.claims[0].marks).toEqual(expect.arrayContaining([0, 1]));
   });
 
+  test('BINGO waits until the marks make the round’s pattern', async () => {
+    await fake.setExtra(code, { round: { n: 1, name: 'Four corners', pattern: 'fourCorners' } });
+    open(`/join/${code}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Give me a random card' }));
+    const bingo = await screen.findByRole('button', { name: 'BINGO!' });
+    await waitFor(() => expect(bingo).toBeDisabled());
+    expect(screen.getByText('Mark this round’s pattern (Four corners) to call BINGO.')).toBeInTheDocument();
+    for (const i of [0, 4, 20]) await userEvent.click(screen.getAllByRole('gridcell')[i]);
+    expect(bingo).toBeDisabled();
+    await userEvent.click(screen.getAllByRole('gridcell')[24]);
+    expect(bingo).toBeEnabled();
+    expect(screen.queryByText(/to call BINGO/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole('gridcell')[24]); // taken back off
+    expect(bingo).toBeDisabled();
+  });
+
+  test('the free middle square counts towards the pattern', async () => {
+    await fake.setExtra(code, { round: { n: 1, name: 'Single line', pattern: 'line' } });
+    open(`/join/${code}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Give me a random card' }));
+    const bingo = await screen.findByRole('button', { name: 'BINGO!' });
+    for (const i of [10, 11, 13]) await userEvent.click(screen.getAllByRole('gridcell')[i]);
+    expect(bingo).toBeDisabled();
+    await userEvent.click(screen.getAllByRole('gridcell')[14]); // the middle row, through FREE
+    expect(bingo).toBeEnabled();
+  });
+
+  test('a custom pattern unlocks BINGO once its squares are marked', async () => {
+    await fake.setExtra(code, { round: { n: 1, name: 'Custom pattern', pattern: 'custom', custom: [0, 6, 18, 24] } });
+    open(`/join/${code}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Give me a random card' }));
+    const bingo = await screen.findByRole('button', { name: 'BINGO!' });
+    for (const i of [0, 6, 18]) await userEvent.click(screen.getAllByRole('gridcell')[i]);
+    expect(bingo).toBeDisabled();
+    await userEvent.click(screen.getAllByRole('gridcell')[24]);
+    expect(bingo).toBeEnabled();
+  });
+
   test('BINGO can be pressed again after 10 seconds', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {

@@ -303,6 +303,25 @@ describe('live play', () => {
     expect(cells[4]).toHaveAttribute('data-compare', 'missed');
     expect(cells[5]).toHaveAttribute('data-compare', 'wrong');
     expect(cells[6]).not.toHaveAttribute('data-compare');
+    // The card looks like the player's phone: the squares they marked glow, and only those.
+    expect(cells.map((c) => c.getAttribute('data-marked') === 'true').slice(0, 7)).toEqual([true, true, true, true, false, true, false]);
+    expect(cells[5]).not.toHaveAttribute('data-uncalled'); // marked but not played: not faded
+    expect(cells[12]).toHaveAttribute('data-marked', 'true'); // the free middle
+    expect(within(dlg).getByText('Glowing squares are the ones the player marked, as on their phone.')).toBeInTheDocument();
+  });
+
+  test('a newer BINGO from the same card replaces the older one, with its marks', async () => {
+    const { createFakeBackend } = await import('../../live/fake');
+    const { setLiveBackend } = await import('../../live/config');
+    const fake = createFakeBackend();
+    setLiveBackend(fake);
+    await setup();
+    const code = (await screen.findByText(/Live: \d{4}/)).textContent!.match(/\d{4}/)![0];
+    await act(async () => { await fake.join(code, 1, 'Sam', 'phoneS'); await fake.claim(code, 1, 'Sam', 'phoneS', [0]); });
+    await screen.findByRole('alert', { name: /BINGO claim/ });
+    await act(async () => { await fake.claim(code, 1, 'Sam', 'phoneS', [0, 1, 2]); });
+    await waitFor(() => expect(useGame.getState().live.claims.map((c) => c.marks)).toEqual([[0, 1, 2]]));
+    expect(screen.getAllByRole('alert', { name: /BINGO claim/ })).toHaveLength(1);
   });
 
   test('a claim without marks says so', async () => {
@@ -720,7 +739,7 @@ describe('game extras (all off unless turned on)', () => {
     await userEvent.keyboard(' ');
     await waitFor(() => expect(useGame.getState().game!.calls).toHaveLength(1));
     act(() => useGame.getState().giveHint());
-    expect(liveExtra()).toEqual({ round: { n: 1, name: 'Single line' } }); // only the round, which phones always get
+    expect(liveExtra()).toEqual({ round: { n: 1, name: 'Single line', pattern: 'line' } }); // only the round, which phones always get
     await turnOn({ phoneInfo: true, easyMode: true });
     const ex = liveExtra();
     expect(ex.hints?.length).toBe(1);

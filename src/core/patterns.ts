@@ -90,3 +90,13 @@ export function masksFor(patternId: string, size: CardSize, customMask?: number[
       throw new Error(`Unknown pattern: ${patternId}`);
   }
 }
+
+/**
+ * Whether these marked squares make one of the pattern's shapes (the caller counts free squares as marked).
+ * A pattern this app doesn't know (a newer host) never locks BINGO: the host checks every claim anyway.
+ */
+export function patternMade(marked: boolean[], size: CardSize, patternId: string, customMask?: number[]): boolean {
+  let masks: number[][];
+  try { masks = masksFor(patternId, size, customMask); } catch { return true; }
+  return masks.some((m) => m.every((i) => marked[i]));
+}

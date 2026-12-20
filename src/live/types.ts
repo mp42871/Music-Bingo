@@ -17,8 +17,11 @@ export interface LiveExtra {
   /** Fastest Ear is on (phones report daubs). `last`: the latest judged race, as [ms, rank] by card number. */
   ear?: { last?: { at: number; cards: Record<string, [ms: number, rank: number]> } };
   /** The round being played (always sent): its number, pattern name, and whether the cards started clear. */
-  /** The round: its number and pattern, `fresh` in a clear-card round, and `cleared`, the latest round that cleared the cards. */
-  round?: { n: number; name: string; fresh?: true; cleared?: number };
+  /**
+   * The round: its number and pattern name, the pattern itself (`pattern`, with a custom pattern's squares in `custom`)
+   * so phones unlock BINGO once their marks make it, `fresh` in a clear-card round, and `cleared`, the latest round that cleared the cards.
+   */
+  round?: { n: number; name: string; pattern?: string; custom?: number[]; fresh?: true; cleared?: number };
   /** Bingo Wrapped: the awards, at Game over. */
   wrapped?: Award[];
 }

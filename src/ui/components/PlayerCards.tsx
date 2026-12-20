@@ -4,6 +4,7 @@ import { DEFAULT_STYLE } from '../../core/style';
 import { pickFreeNumber, type LiveExtra } from '../../live/types';
 import { CardGrid, cardNo } from './CardGrid';
 import { phoneLine } from '../../core/ear';
+import { patternMade } from '../../core/patterns';
 
 interface MyCard { number: number; marks: number[]; history: number[] }
 /** `round`: the last round this phone saw (a new clear-card round clears the cards once). */
@@ -153,6 +154,9 @@ export function PlayerCards({ def, storageKey, live, extra }: {
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
   };
   const recentlySent = Date.now() - sentAt < BINGO_AGAIN_MS;
+  // BINGO unlocks once this card's marks make the round's pattern (free squares count).
+  const patternDone = !card || !round?.pattern
+    || patternMade(card.cells.map((c, i) => c.kind === 'free' || mine.marks.includes(i)), def.layout.size, round.pattern, round.custom);
 
   const picker = (
     <div className="panel grid gap-3 p-4">
@@ -209,7 +213,8 @@ export function PlayerCards({ def, storageKey, live, extra }: {
                 <button type="button" className="btn" disabled={!mine.history.length} onClick={undo}>Undo</button>
                 <button type="button" className="btn" onClick={clear}>Clear card</button>
               </div>
-              <button type="button" className="btn btn-b py-4 font-display text-3xl" disabled={recentlySent && !!live} onClick={bingo}>BINGO!</button>
+              <button type="button" className="btn btn-b py-4 font-display text-3xl" disabled={(recentlySent && !!live) || !patternDone} onClick={bingo}>BINGO!</button>
+              {!patternDone && round && <p className="text-center text-sm text-dim">Mark this round’s pattern ({round.name}) to call BINGO.</p>}
               {msg && recentlySent && <p role="status" className="text-center text-xl text-ok">{msg}</p>}
               <div className="mt-4 flex justify-center gap-2 text-sm">
                 <button type="button" className="btn" onClick={remove}>Remove this card</button>

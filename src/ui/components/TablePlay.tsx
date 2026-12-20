@@ -4,6 +4,7 @@ import { DEFAULT_STYLE } from '../../core/style';
 import { TABLE_SEATS } from '../../core/tables';
 import { LIVE_REFUSALS, type LiveBackend, type LiveExtra, type LiveTable } from '../../live/types';
 import { phoneLine } from '../../core/ear';
+import { patternMade } from '../../core/patterns';
 import { CardGrid, cardNo } from './CardGrid';
 
 let pollMs = 5000;
@@ -205,7 +206,9 @@ export function TablePlay({ def, extra, storageKey, api }: { def: PhoneDef; extr
   };
 
   const recentlySent = Date.now() - sentAt < BINGO_AGAIN_MS;
+  // BINGO unlocks once the table's board makes the round's pattern (free squares count).
   const round = extra?.round;
+  const patternDone = !card || !round?.pattern || patternMade(marked, def.layout.size, round.pattern, round.custom);
   // Easy mode: light up squares whose song has been played (the phone's song ids are "p" + index).
   const calledIds = useMemo(() => new Set((extra?.called ?? []).map((i) => `p${i}`)), [extra?.called]);
   const played = card && extra?.called ? card.cells.map((c) => c.kind === 'song' && calledIds.has(c.songId)) : undefined;
@@ -281,7 +284,8 @@ export function TablePlay({ def, extra, storageKey, api }: { def: PhoneDef; extr
             <button type="button" className="btn" disabled={!saved.taps?.length} onClick={undo}>Undo</button>
             <button type="button" className="btn" onClick={clear}>Clear card</button>
           </div>
-          <button type="button" className="btn btn-b py-4 font-display text-3xl" disabled={recentlySent} onClick={bingo}>BINGO!</button>
+          <button type="button" className="btn btn-b py-4 font-display text-3xl" disabled={recentlySent || !patternDone} onClick={bingo}>BINGO!</button>
+          {!patternDone && round && <p className="text-center text-sm text-dim">Mark this round’s pattern ({round.name}) to call BINGO.</p>}
           {msg && recentlySent && <p role="status" className="text-center text-xl text-ok">{msg}</p>}
           <div className="mt-4 flex justify-center text-sm">
             <button type="button" className="btn" onClick={leave}>Leave table</button>

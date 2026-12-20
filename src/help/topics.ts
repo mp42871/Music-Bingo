@@ -422,12 +422,12 @@ On a valid card, add their name (optional) and press **Record winner**. Recorded
 
 The [Check](/check) page does the same for any game, without the DJ screen — handy on a second device.
 
-Phone players press BINGO themselves: the claim appears on the DJ screen already checked, with **Check card** and **Record winner** buttons. **Check card** on a phone claim also shows what the player marked against what has played:
+Phone players press BINGO themselves: the claim appears on the DJ screen already checked, with **Check card** and **Record winner** buttons. **Check card** on a phone claim shows the card as it looks on the player’s phone — the squares they marked glow — and compares them with what has played:
 - **✓** marked and played;
 - **✗** marked but not played;
 - **○** played but not marked.
 
-A line under the card counts them, e.g. “Marked 6 · 1 not played · 2 missed”. A phone on an older version (or your own live-play server before you re-run its setup script) doesn’t send its marks, and the check says so.
+A line under the card counts them, e.g. “Marked 6 · 1 not played · 2 missed”. If the same card calls BINGO again, the newer claim replaces the older one, so you always check its latest marks. A phone on an older version (or your own live-play server before you re-run its setup script) doesn’t send its marks, and the check says so.
 `,
   },
 
@@ -439,7 +439,7 @@ Players can play on their phones — alongside printed cards or instead of them.
 
 1. Players scan the QR code on the players’ screen (or the **Phone QR** on the DJ screen, or the printed **Phone QR poster**), or go to this site → **Join a game** and type the game code.
 2. They get a random card or type the number of their paper card, and can add their first name.
-3. They tap squares to daub, and press **BINGO** — the claim pops up on your DJ screen already checked, along with the squares they marked. Pressed it too soon? **BINGO** works again after 10 seconds.
+3. They tap squares to daub, and press **BINGO** — the claim pops up on your DJ screen already checked, along with the squares they marked. **BINGO** unlocks once their marks make this round’s pattern (the free square counts). Pressed it too soon? **BINGO** works again after 10 seconds.
 
 Phones show the round above the card (“Round 2 · Four corners”). When a **Clear cards** round starts, every phone clears its marks and says so.
 
@@ -468,7 +468,7 @@ Sizes the card set can’t fill are greyed out, with how many songs it’s short
 On the phone:
 - Tap a square to daub it for the whole table. **Undo** takes back that phone’s own last taps.
 - **Clear card** asks “Clear the board for everyone at this table?” first.
-- **BINGO!** sends the table’s board to you, already checked. It works again after 10 seconds.
+- **BINGO!** unlocks once the board makes this round’s pattern, and sends the table’s board to you, already checked. It works again after 10 seconds.
 - **Leave table** goes back to the list. A phone that’s closed or reloaded goes back to its table.
 
 **On your DJ screen.** The live chip counts tables and phones (“Live: 4821 · 6 tables · 23 phones”), and **Tables** lists who’s at each. Claims read “BINGO! The Ear Worms — table #5123”, **Tables with bingo** lists tables by name, and **Record winner** records the table’s name. Each round uses its pattern, scaled up to the big board; **Clear cards** rounds clear every table’s board.
